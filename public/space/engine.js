@@ -9,6 +9,8 @@ const VARIANT = [
   { name: "wide", W: 1600, H: 1000, l: 400, r: 400, t: 400, b: 0 },
   { name: "tall", W: 780, H: 1688, l: 300, r: 300, t: 200, b: 0 },
 ];
+// Same indices as orbitdata.ARRIVAL, wide then tall.
+const ARRIVAL = [[0,7,1,4,5,2,3,6], [0,1,7,4,6,5,3,2]];
 const SEEN_KEY = "colin.place.space.seen.v1";
 const PART_NAME = "engine-scene";
 const LOAD_TIMEOUT_MS = 15000;
@@ -54,7 +56,7 @@ export async function mount(root, options) {
     destroyed: false, ready: false, failed: false, raf: 0,
     handle: null, rt: null, bus: null, eng: null, canvas: null,
     variant: -1, w: 0, h: 0, dpr: 1, u: 1, lastHeader: "", lastMotionAttr: "",
-    lastSel: "", lastSeenAttr: "", lastFocusId: "", lastHidden: null, lastHeroKey: "",
+    lastSel: "", lastSeenAttr: "", lastHidden: null, lastHeroKey: "",
     lostSince: 0, startAt: performance.now(), visibleMs: 0, lastFrameAt: 0, resolved: false,
     canvasLeft: 0, canvasTop: 0, shortTagHide: false,
     seen: readSeen(), dataJson: "",
@@ -90,6 +92,12 @@ export async function mount(root, options) {
 
   function computeFit() {
     const v = pickVariant();
+    if (S.variant !== -1 && v !== S.variant) {
+      const project = ARRIVAL[S.variant][wrap(stop)];
+      cancel();
+      tween = null;
+      position = stop = ARRIVAL[v].indexOf(project);
+    }
     const F = VARIANT[v];
     const sr = stage.getBoundingClientRect();
     const vw = Math.max(1, Math.round(sr.width));
@@ -103,6 +111,7 @@ export async function mount(root, options) {
   // Keep a continuous coordinate across the 7 → 0 seam. Only the Blood
   // sampler needs a number in [0,8), so wrapping never rewinds the orbit.
   const wrap = n => (n % 8 + 8) % 8;
+  let keyboardOrigin = null;
   let stop = 0, position = 0, tween, drag, lastWheel = -Infinity;
   const controls = document.createElement("div");
   controls.className = "orbit";
@@ -125,16 +134,24 @@ export async function mount(root, options) {
     }
     const index = wrap(Math.round(position)) + 1;
     const value = index + " / 8";
-    if (counter.value !== value) counter.value = value;
+    if (counter.value !== value) {
+      counter.value = value;
+      const name = opts.data?.projects[ARRIVAL[S.variant][index - 1]]?.name;
+      counter.setAttribute("aria-label", name ? name + ", " + value : value);
+    }
     return wrap(position) / 8;
   }
   controls.firstElementChild.onclick = () => settle(-1);
   controls.lastElementChild.onclick = () => settle(1);
   listen("keydown", e => {
-    if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest(".pnl")) return;
+    if (e.key === "Tab") keyboardOrigin = null;
+    if (e.altKey || e.metaKey || e.ctrlKey || S.lastSel || !e.target.closest(".lbl,.orbit")) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      if (!e.repeat) settle(e.key === "ArrowLeft" ? -1 : 1);
+      if (!e.repeat) {
+        keyboardOrigin = e.target.closest(".lbl");
+        settle(e.key === "ArrowLeft" ? -1 : 1);
+      }
     }
   }, false);
   let wheel = 0, stepped = false;
@@ -154,6 +171,7 @@ export async function mount(root, options) {
     settle(0);
   }
   listen("pointerdown", e => {
+    keyboardOrigin = null;
     if (!e.isPrimary || drag) { cancel(); e.stopPropagation(); return; }
     if (e.button !== 0 || S.lastSel || !e.target.closest(".space-canvas,.lbl")) return;
     drag = {id:e.pointerId, x:e.clientX, y:e.clientY, max:0, axis:null, scroll:window.scrollY};
@@ -252,7 +270,12 @@ export async function mount(root, options) {
     showClip(selId);
     // focus moves into the details panel and returns to the name that opened it
     if (selId) {
-      S.lastFocusId = selId;
+      keyboardOrigin = null;
+      const selected = ARRIVAL[S.variant].indexOf(IDS.indexOf(selId));
+      if (selected >= 0 && selected !== wrap(stop)) {
+        tween = null;
+        position = stop = selected;
+      }
       const c = host.querySelector(".pnl__close");
       if (c) { try { c.focus({ preventScroll: true }); } catch (e) {} }
       // history: keep Next.js's state merged, same URL; one entry per open panel
@@ -383,6 +406,14 @@ export async function mount(root, options) {
     } else { S.lostSince = 0; }
     if (!S.ready && S.visibleMs > LOAD_TIMEOUT_MS) { fail("load-failed"); return; }
     if (heroKey() !== S.lastHeroKey) fitHero();
+    // Blood changes labels on its own tick. The old button can disappear
+    // before focus transfers on portrait layouts. Never reclaim a Tab exit.
+    if (keyboardOrigin && S.eng.dataset.hero === IDS[ARRIVAL[S.variant][wrap(stop)]]) {
+      if (document.activeElement === keyboardOrigin || document.activeElement === document.body) {
+        host.querySelector(".lbl--hero")?.focus({preventScroll:true});
+      }
+      keyboardOrigin = null;
+    }
     // visibility toggles pause/resume (force a fresh bus message so the island hears it)
     if (document.hidden !== S.lastHidden) { S.lastHidden = document.hidden; send(true); }
     // selection → focus + history

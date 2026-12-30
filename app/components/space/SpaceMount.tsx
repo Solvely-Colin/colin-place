@@ -38,6 +38,7 @@ export function SpaceMount({ data }: { data: Showcase }) {
     let scene: { destroy(): void } | null = null;
     let run = 0; // a newer start or stop makes an older load give up
     let failed = false;
+    let enabled = motionStored();
 
     const stop = () => {
       run += 1;
@@ -83,8 +84,9 @@ export function SpaceMount({ data }: { data: Showcase }) {
 
     const apply = () => {
       const able = ENGINE_URL !== null && !failed && !reduced.matches;
-      const on = able && motionStored();
+      const on = able && enabled;
       section.dataset.motion = able ? (on ? "on" : "off") : "none";
+      button.setAttribute("aria-pressed", String(on));
       if (on) void start();
       else {
         stop();
@@ -93,10 +95,11 @@ export function SpaceMount({ data }: { data: Showcase }) {
     };
 
     const toggle = () => {
+      enabled = !enabled;
       try {
-        localStorage.setItem(MOTION_KEY, motionStored() ? "off" : "on");
+        localStorage.setItem(MOTION_KEY, enabled ? "on" : "off");
       } catch {
-        // Storage is blocked: nothing to remember, and nothing breaks.
+        // Keep the choice for this visit if persistence is unavailable.
       }
       apply();
     };

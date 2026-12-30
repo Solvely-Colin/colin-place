@@ -345,7 +345,7 @@
 #space .lbl--hero .lbl__name {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#f3ebda66;text-decoration-thickness:1px}
 #space .lbl--hero .lbl__rel {padding-top:3px}
 #space .orbit button:active {background:#ffc0b4}
-#space:not([data-ready]) .orbit {visibility:hidden}
+#space:not([data-ready]) .space-scene {visibility:hidden;opacity:0}
 @media (max-width:355px) {
   #space .identity h1 {font-size:21px}
   #space .orbit {gap:3px}
@@ -366,7 +366,28 @@
 /* Reserve space for the identity even at the shortest stop. */
 #space {padding-top:60px}
 #space .space-canvas {mask-image:linear-gradient(transparent,#000 4%,#000 94%,transparent)}
-#space .space-scene .space-bg {mask-image:linear-gradient(transparent 9%,#000 23%,#000 78%,transparent)}
+/* The background image extends beyond the viewport. Fade at the stage edges. */
+#space .eng::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#05070c,transparent 9%,transparent 90%,#05070c);
+}
+#space .space-labels {z-index:1}
+#space .space-still {mask-image:linear-gradient(transparent,#000 9%,#000 90%,transparent)}
+#space:has(.pnl) :is(.space-canvas,.space-bg) {
+  mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent),
+    linear-gradient(transparent,#000 9%,#000 88%,transparent);
+  mask-composite:intersect;
+}
+@media (orientation:landscape) and (max-height:530px) {
+  #space .space-stage {height:max(220px,calc(100svh - 62px))}
+  #space .lbl:not(.lbl--hero), #space .lbl--hero .lbl__line {display:none}
+  #space .lbl.lbl--hero {bottom:68px!important;left:3%!important;width:24%}
+  #space .lbl.lbl--hero .lbl__name {font-size:19px}
+  #space .lbl.lbl--hero .lbl__rel {white-space:normal}
+  #space .orbit {left:3%;right:auto;bottom:7px}
+  #space:has(.pnl) .eng .pnl {top:3%;left:2%;width:40%;max-height:94%;bottom:auto}
+  #space:has(.pnl) .eng :is(.space-canvas,.space-bg) {scale:.65;translate:20% 10%}
+}
 #space .space-still img {mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent)}
 
 #space .space-still {position:absolute;inset:0;overflow:hidden}

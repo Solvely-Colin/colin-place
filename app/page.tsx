@@ -40,20 +40,18 @@ export default async function Home() {
         <section id="about">
           <h2>About me</h2>
           <p>I’m Colin Johnson, a CRM architect in Indiana. I build open-source tools at Solvely and volunteer as an OpenClaw maintainer, reviewing changes and helping new contributors land their first pull requests.</p>
-          <nav id="contact" aria-label="Contact">{CONTACT_LINKS.map(l => <a key={l.href} href={l.href}>{l.label} ↗</a>)}</nav>
+          <nav id="contact" aria-label="Contact">{CONTACT_LINKS.map(l => <a key={l.href} href={l.href}>{l.label} ↗︎</a>)}</nav>
         </section>
         <details id="work">
           <summary>More work</summary>
-          {ECOSYSTEMS.map(e => <a key={e.href} href={e.href}>{e.name} · {e.role} ↗</a>)}
-          {[...work.values()].map(r => <a key={r.url} href={r.url}>{r.name} · {r.description} ↗</a>)}
-          {record.narrative.highlights.map(h => <a key={h.url+h.title} href={h.url}>{h.title} · {h.detail} ↗</a>)}
-          <a href="/apps/agent">Agent operations ↗</a>
-          <a href="/clickclack">ClickClack ↗</a>
+          {ECOSYSTEMS.map(e => <a key={e.href} href={e.href}>{e.name} · {e.role} ↗︎</a>)}
+          {[...work.values()].map(r => <a key={r.url} href={r.url}>{r.name} · {r.description} ↗︎</a>)}
+          {record.narrative.highlights.map(h => <a key={h.url+h.title} href={h.url}>{h.title} · {h.detail} ↗︎</a>)}
         </details>
         <details id="loop">
           <summary>Activity</summary>
           {pulse.openPrs.slice(0, 6).map(pr => (
-            <a key={pr.url} href={pr.url}>{pr.repo} #{pr.number} · {pr.title} ↗</a>
+            <a key={pr.url} href={pr.url}>{pr.repo} #{pr.number} · {pr.title} ↗︎</a>
           ))}
           {activity.slice(0,30).map(e => <a key={e.id} href={e.url}>{releaseDate(e.at)} · {e.text}</a>)}
         </details>
