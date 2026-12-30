@@ -11,12 +11,13 @@ interface CountUpProps {
   mutKey?: string;
 }
 
-// Counts from 0 to `to` the first time it scrolls into view.
+// Counts from 0 to `to` the first time it scrolls into view. The real number is
+// what the server sends, so it is right without JavaScript too.
 export function CountUp({ to, suffix = "", className, duration = 1.8, mutKey }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-10% 0px" });
+  const inView = useInView(ref, { once: true, margin: "0px" });
   const reduced = useReducedMotion();
-  const [value, setValue] = useState(reduced ? to : 0);
+  const [value, setValue] = useState(to);
 
   useEffect(() => {
     if (!inView || reduced) return;

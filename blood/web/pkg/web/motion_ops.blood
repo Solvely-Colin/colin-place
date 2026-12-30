@@ -1,0 +1,324 @@
+/// Spring binding emission, subscription diffing, pre-paint layout aiming, and `rAF` stepping.
+namespace web
+
+priv fn is_transform_prop(p: Prop) -> bool {
+    match p {
+        .X(_) | .Y(_) | .Scale => true,
+        _ => false,
+    }
+}
+
+priv fn emit_node_bindings(n: Node, bindings: [BindSpec], store: Store, force_all: bool, mut ops: OpBuf) {
+    let reduced = store.reduced_motion
+    let tf_dirty = force_all
+    if !tf_dirty {
+        for j in 0..bindings.len() {
+            let b = bindings[j]
+            if is_transform_prop(b.prop) && store.num_is_dirty(b.num) {
+                tf_dirty = true
+                break
+            }
+        }
+    }
+    let touches_tf = false
+    let has_tf = false
+    let tf = std.bytes.Bytes.new()
+    for j in 0..bindings.len() {
+        let b = bindings[j]
+        let is_tf = is_transform_prop(b.prop)
+        if is_tf {
+            if !tf_dirty { continue }
+        } else if !force_all && !store.num_is_dirty(b.num) {
+            continue
+        }
+        let .Some(val) = store.spring_value(b.num) else { continue }
+        match b.prop {
+            .X(u) => {
+                touches_tf = true
+                let ax = if val < 0.0 { 0.0 - val } else { val }
+                if ax > 0.02 {
+                    if has_tf { tf.push_byte(' ') }
+                    tf.push_str("translateX(")
+                    tf.push_str(fmt_f32_2(val))
+                    tf.push_str(u.suffix())
+                    tf.push_byte(')')
+                    has_tf = true
+                }
+            },
+            .Y(u) => {
+                touches_tf = true
+                let ay = if val < 0.0 { 0.0 - val } else { val }
+                if !reduced && ay > 0.02 {
+                    if has_tf { tf.push_byte(' ') }
+                    tf.push_str("translateY(")
+                    tf.push_str(fmt_f32_2(val))
+                    tf.push_str(u.suffix())
+                    tf.push_byte(')')
+                    has_tf = true
+                }
+            },
+            .Scale => {
+                touches_tf = true
+                let ds = if val < 1.0 { 1.0 - val } else { val - 1.0 }
+                if !reduced && ds > 0.001 {
+                    if has_tf { tf.push_byte(' ') }
+                    tf.push_str("scale(")
+                    tf.push_str(fmt_f32_3(val))
+                    tf.push_byte(')')
+                    has_tf = true
+                }
+            },
+            .Opacity => {
+                let clamped = if val < 0.0 { 0.0 } else if val > 1.0 { 1.0 } else { val }
+                if clamped >= 0.999 {
+                    ops.set_style(n.dom_id, "opacity", "")
+                } else {
+                    ops.set_style(n.dom_id, "opacity", fmt_f32_3(clamped))
+                }
+            },
+            .Blur => {
+                let clamped = if reduced || val <= 0.08 { 0.0 } else if val > 10.0 { 10.0 } else { val }
+                if clamped == 0.0 {
+                    ops.set_style(n.dom_id, "filter", "")
+                } else {
+                    ops.set_style(n.dom_id, "filter", "blur(${fmt_f32_2(clamped)}px)")
+                }
+            },
+            .Collapse => {
+                let p = if reduced {
+                    if val >= 0.5 { 1.0 } else { 0.0 }
+                } else if val < 0.0 { 0.0 } else if val > 1.0 { 1.0 } else { val }
+                ops.set_collapse(n.dom_id, p)
+            },
+            .Width(u) => {
+                let w = if val < 0.0 { 0.0 } else { val }
+                ops.set_style(n.dom_id, "width", "${fmt_f32_2(w)}${u.suffix()}")
+            },
+            .Height(u) => ops.set_style(n.dom_id, "height", "${fmt_f32_2(val)}${u.suffix()}"),
+            .Style(name, u) => ops.set_style(n.dom_id, name, "${fmt_f32_2(val)}${u.suffix()}"),
+        }
+    }
+    if touches_tf {
+        if has_tf {
+            ops.set_style(n.dom_id, "transform", std.text.from_utf8_lossy(tf.view_of()))
+        } else {
+            ops.set_style(n.dom_id, "transform", "")
+        }
+    }
+}
+
+/// Emits bound spring CSS styles only for dirty springs (and, when `include_new_nodes` is true,
+/// nodes whose binding list is newly mounted or changed since the last commit).
+/// Clears `store`'s dirty-spring set after emitting.
+@inline(never)
+pub fn emit_bindings(tree: Tree, mut store: Store, mut ops: OpBuf, include_new_nodes: bool = true) {
+    let has_dirty = !store.dirty_ids.is_empty()
+    if !has_dirty && !include_new_nodes { return }
+    for bi in 0..tree.bound_nodes.len() {
+        let idx = tree.bound_nodes[bi].to_u64()
+        let n = tree.nodes[idx]
+        if n.dom_id == 0u32 || n.extra_idx == NO_NODE { continue }
+        let bindings = tree.extras[n.extra_idx.to_u64()].bindings
+        if bindings.is_empty() { continue }
+        let force_all = include_new_nodes && n.bindings_dirty
+        if !force_all && !has_dirty { continue }
+        if !force_all {
+            let hit = for j in 0..bindings.len() {
+                if store.num_is_dirty(bindings[j].num) { break true }
+            } else { false }
+            if !hit { continue }
+        }
+        emit_node_bindings(n, bindings, store, force_all, mut ops)
+    }
+    store.clear_dirty_springs()
+}
+
+/// Diffs declared SSE/timer/route/load subscriptions and emits host commands.
+@inline(never)
+pub fn emit_effects(
+    mut store: Store,
+    aims: [AimReq],
+    sse_decls: [SseDecl],
+    timer_decls: [TimerDecl],
+    shortcut_decls: [ShortcutDecl],
+    wants_route: bool,
+    cmds: [HostCmd],
+    mut ops: OpBuf,
+) {
+    // 1. v.load fetches
+    for i in 0..store.loads.len() {
+        let need = store.loads[i].force_refresh || (store.loads[i].requested_url != store.loads[i].url)
+        if need {
+            store.loads[i].force_refresh = false
+            store.loads[i].requested_url = store.loads[i].url.clone()
+            store.loads[i].loading = true
+            let empty: [u8; 0] = []
+            let no_hdrs: [(str, str); 0] = []
+            ops.cmd_fetch(1u8, store.loads[i].key, "GET", store.loads[i].url, "", empty, no_hdrs)
+        }
+    }
+
+    // 2. SSE streams
+    for i in 0..store.active_sse.len() {
+        let cur = store.active_sse[i]
+        let keep = for j in 0..sse_decls.len() {
+            if sse_decls[j] == cur { break true }
+        } else { false }
+        if !keep { ops.cmd_sse_close(cur.key) }
+    }
+    let next_sse: Vec<SseDecl> = []
+    for j in 0..sse_decls.len() {
+        let d = sse_decls[j]
+        let exists = for i in 0..store.active_sse.len() {
+            if store.active_sse[i] == d { break true }
+        } else { false }
+        if !exists { ops.cmd_sse_open(d.key, d.url, d.events) }
+        next_sse.push(SseDecl { key: d.key.clone(), url: d.url.clone(), events: d.events.clone() })
+    }
+    store.active_sse = move next_sse
+
+    // 3. Timers
+    for i in 0..store.active_timers.len() {
+        let cur = store.active_timers[i]
+        let keep = for j in 0..timer_decls.len() {
+            if timer_decls[j] == cur { break true }
+        } else { false }
+        if !keep { ops.cmd_timer_cancel(cur.key) }
+    }
+    let next_timers: Vec<TimerDecl> = []
+    for j in 0..timer_decls.len() {
+        let d = timer_decls[j]
+        let exists = for i in 0..store.active_timers.len() {
+            if store.active_timers[i] == d { break true }
+        } else { false }
+        if !exists { ops.cmd_timer(d.key, d.ms) }
+        next_timers.push(TimerDecl { key: d.key.clone(), ms: d.ms })
+    }
+    store.active_timers = move next_timers
+
+    // 4. Global keyboard shortcuts (diffed atomically; cleared on unmount/HMR)
+    let sc_same = store.active_shortcuts.len() == shortcut_decls.len() && (for i in 0..shortcut_decls.len() {
+        if store.active_shortcuts[i] != shortcut_decls[i] { break false }
+    } else { true })
+    if !sc_same {
+        ops.cmd_shortcuts(shortcut_decls)
+        let next_sc = Vec.with_capacity<ShortcutDecl>(shortcut_decls.len())
+        for i in 0..shortcut_decls.len() {
+            next_sc.push(shortcut_decls[i].clone())
+        }
+        store.active_shortcuts = move next_sc
+    }
+
+    // 5. Route subscription
+    if wants_route != store.active_route {
+        store.active_route = wants_route
+        ops.cmd_route_sub(wants_route)
+    }
+
+    // 5. Imperative Cmds
+    for i in 0..cmds.len() {
+        let c = cmds[i]
+        if c.kind == 1u8 {
+            ops.cmd_fetch(0u8, c.key, c.method, c.url, c.content_type, c.body, c.headers)
+        } else if c.kind == 2u8 {
+            ops.cmd_abort(c.key)
+        } else if c.kind == 3u8 {
+            ops.cmd_focus(c.id)
+        } else if c.kind == 4u8 {
+            ops.cmd_navigate(c.url, c.flag)
+        } else if c.kind == 5u8 {
+            ops.cmd_cap(c.id.to_u8(), c.key, c.body)
+        }
+    }
+
+    // 6. Layout measurement aims (read before paint)
+    for i in 0..aims.len() {
+        ops.measure_aim(aims[i])
+    }
+
+    // 7. Schedule rAF if any spring is moving
+    if store.any_moving() {
+        ops.need_frame(true)
+    }
+}
+
+/// Applies measured `(spring_id: u64, value: f32)` pairs from the browser before paint.
+pub fn apply_layout_measures(mut store: Store, tree: Tree, epoch: u32, input: [u8]) -> Vec<u8> {
+    let r = WireIn.new(input)
+    let count: u64 = (r.u32() ?? 0u32).to_u64()
+    for _i in 0..count {
+        let .Ok(sid) = try { r.u64()? } else { break }
+        let .Ok(val) = try { r.f32()? } else { break }
+        if store.spring_idx.lookup(sid) is .Some(j) {
+            if !store.springs[j].initialized || (store.reduced_motion && store.springs[j].lane is .Geometry) {
+                let changed = !store.springs[j].initialized || store.springs[j].val.x != val
+                store.springs[j].val = motion.rest(val)
+                store.springs[j].initialized = true
+                if changed { store.mark_spring_dirty(j) }
+            } else {
+                if val < store.springs[j].val.x {
+                    store.springs[j].spring = store.springs[j].spring_neg
+                }
+                motion.retarget(mut store.springs[j].val, val)
+            }
+        }
+    }
+    let ops = OpBuf.new()
+    ops.clear(epoch)
+    emit_bindings(tree, mut store, mut ops, false)
+    if store.any_moving() { ops.need_frame(true) }
+    if ops.count == 0u32 { return [] }
+    ops.encode()
+}
+
+/// Advances all active springs by `dt_s` seconds. Returns empty `Vec` when everything rests.
+/// Emits `OP_NEED_COMMIT` when a presence spring finishes exiting to `0.0` so the DOM unmounts it.
+pub fn step_springs_frame(mut store: Store, tree: Tree, epoch: u32, dt_s: f32) -> Vec<u8> {
+    let dt = if dt_s <= 0.0 { 0.016 } else if dt_s > 0.05 { 0.05 } else { dt_s }
+    let any_was_moving = false
+    let any_still_moving = false
+    let exit_finished = false
+    for i in 0..store.springs.len() {
+        if !store.springs[i].initialized { continue }
+        if store.springs[i].delay_s > 0.0 {
+            any_was_moving = true
+            let rem = store.springs[i].delay_s - dt
+            if rem > 0.0 {
+                store.springs[i].delay_s = rem
+                any_still_moving = true
+                continue
+            }
+            store.springs[i].delay_s = 0.0
+            let step_dt = 0.0 - rem
+            if step_dt > 0.0 && motion.moving(store.springs[i].val) {
+                let prev_x = store.springs[i].val.x
+                let sp = store.springs[i].spring
+                let still = motion.advance(mut store.springs[i].val, sp, step_dt, 0.002)
+                if store.springs[i].val.x != prev_x { store.mark_spring_dirty(i) }
+                if still { any_still_moving = true }
+            } else if motion.moving(store.springs[i].val) {
+                any_still_moving = true
+            }
+            continue
+        }
+        if motion.moving(store.springs[i].val) {
+            any_was_moving = true
+            let prev_x = store.springs[i].val.x
+            let sp = store.springs[i].spring
+            let still = motion.advance(mut store.springs[i].val, sp, dt, 0.002)
+            if store.springs[i].val.x != prev_x { store.mark_spring_dirty(i) }
+            if still {
+                any_still_moving = true
+            } else if store.springs[i].is_presence && store.springs[i].val.to == 0.0 {
+                exit_finished = true
+            }
+        }
+    }
+    if !any_was_moving { return [] }
+    let ops = OpBuf.new()
+    ops.clear(epoch)
+    emit_bindings(tree, mut store, mut ops, false)
+    if exit_finished { ops.need_commit() }
+    ops.need_frame(any_still_moving)
+    ops.encode()
+}

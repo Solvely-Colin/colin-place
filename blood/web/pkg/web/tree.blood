@@ -1,0 +1,332 @@
+/// Flat-arena non-generic DOM `Tree` (zero per-node heap allocations).
+/// Strings, attributes, handlers, and rare props/bindings live in shared
+/// `Tree` arenas that are cleared and reused across commits.
+namespace web
+
+pub const NO_NODE: u32 = 0xffff_ffffu32
+pub const MEMO_RETAINED: u32 = 0xffff_ffffu32
+
+@derive(Copy, Eq, Show)
+pub enum NodeKind {
+    Elem
+    Text
+    RawHtml
+    Memo
+}
+
+@derive(Copy, Eq, Show)
+pub struct StrSpan {
+    pub off: u32
+    pub len: u32
+}
+
+pub fn StrSpan.empty() -> StrSpan { StrSpan { off: 0u32, len: 0u32 } }
+
+@derive(Copy, Eq, Show)
+pub struct AttrRec {
+    pub name: StrSpan
+    pub val: StrSpan
+}
+
+@derive(Copy, Eq, Show)
+pub struct BoolPropRec {
+    pub name: StrSpan
+    pub val: bool
+}
+
+@derive(Copy, Eq, Show)
+pub struct HandlerSpec {
+    pub ev_code: u8
+    pub flags: u8
+    pub id: u64
+}
+
+@derive(Eq, Show)
+pub struct BindSpec {
+    pub prop: Prop
+    pub num: Num
+}
+
+/// Cold side-table entry allocated only for nodes with controlled props or spring bindings.
+pub struct NodeExtra {
+    pub str_props: Vec<AttrRec>
+    pub bool_props: Vec<BoolPropRec>
+    pub bindings: Vec<BindSpec>
+}
+
+pub fn NodeExtra.new() -> NodeExtra {
+    NodeExtra { str_props: [], bool_props: [], bindings: [] }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Node {
+    pub key_id: u64
+    pub text: StrSpan
+    pub dom_id: u32
+    pub first_child: u32
+    pub last_child: u32
+    pub next_sib: u32
+    pub child_count: u32
+    pub attr_off: u32
+    pub handler_off: u32
+    pub extra_idx: u32
+    pub attr_len: u16
+    pub handler_len: u16
+    pub kind: NodeKind
+    pub bindings_dirty: bool
+}
+
+pub fn Node.make(kind: NodeKind, text: StrSpan, key_id: u64, attr_off: u32, handler_off: u32) -> Node {
+    Node {
+        key_id,
+        text,
+        dom_id: 0u32,
+        first_child: NO_NODE,
+        last_child: NO_NODE,
+        next_sib: NO_NODE,
+        child_count: 0u32,
+        attr_off,
+        handler_off,
+        extra_idx: NO_NODE,
+        attr_len: 0u16,
+        handler_len: 0u16,
+        kind,
+        bindings_dirty: kind is .Elem,
+    }
+}
+
+pub struct Tree {
+    pub nodes: Vec<Node>
+    pub strs: std.bytes.Bytes
+    pub attrs: Vec<AttrRec>
+    pub handlers: Vec<HandlerSpec>
+    pub extras: Vec<NodeExtra>
+    pub bound_nodes: Vec<u32>
+    pub first_root: u32
+    pub last_root: u32
+    pub root_count: u32
+    pub has_memo: bool
+}
+
+pub fn Tree.new() -> Tree {
+    Tree {
+        nodes: [],
+        strs: std.bytes.Bytes.new(),
+        attrs: [],
+        handlers: [],
+        extras: [],
+        bound_nodes: [],
+        first_root: NO_NODE,
+        last_root: NO_NODE,
+        root_count: 0u32,
+        has_memo: false,
+    }
+}
+
+pub fn Tree.clear(mut t: Tree) {
+    t.nodes.clear()
+    t.strs.clear()
+    t.attrs.clear()
+    t.handlers.clear()
+    t.extras.clear()
+    t.bound_nodes.clear()
+    t.first_root = NO_NODE
+    t.last_root = NO_NODE
+    t.root_count = 0u32
+    t.has_memo = false
+}
+
+pub fn Tree.is_empty(t: Tree) -> bool { t.root_count == 0u32 }
+
+pub fn Tree.intern(mut t: Tree, s: str) -> StrSpan {
+    let n = s.len()
+    if n == 0u64 { return StrSpan.empty() }
+    let off = t.strs.len().to_u32()
+    t.strs.push_str(s)
+    StrSpan { off, len: n.to_u32() }
+}
+
+pub fn Tree.intern_bytes(mut t: Tree, xs: [u8]) -> StrSpan {
+    let n = xs.len()
+    if n == 0u64 { return StrSpan.empty() }
+    let off = t.strs.len().to_u32()
+    t.strs.push_bytes(xs)
+    StrSpan { off, len: n.to_u32() }
+}
+
+pub fn Tree.span_str(t: Tree, sp: StrSpan) -> str {
+    if sp.len == 0u32 { return "" }
+    let lo = sp.off.to_u64()
+    let hi = lo + sp.len.to_u64()
+    std.text.from_utf8_lossy(t.strs.view_of()[lo..hi])
+}
+
+pub fn Tree.span_eq_str(t: Tree, sp: StrSpan, s: str) -> bool {
+    let n = sp.len.to_u64()
+    if n != s.len() { return false }
+    let lo = sp.off.to_u64()
+    for i in 0..n {
+        if t.strs.byte(lo + i) != s.byte(i) { return false }
+    }
+    true
+}
+
+pub fn tree_span_eq(a: Tree, sa: StrSpan, b: Tree, sb: StrSpan) -> bool {
+    if sa.len != sb.len { return false }
+    let n = sa.len.to_u64()
+    if n == 0u64 { return true }
+    let ao = sa.off.to_u64()
+    let bo = sb.off.to_u64()
+    for i in 0..n {
+        if a.strs.byte(ao + i) != b.strs.byte(bo + i) { return false }
+    }
+    true
+}
+
+pub fn Tree.push_node(mut t: Tree, parent: u32, node: Node) -> u32 {
+    let idx = t.nodes.len().to_u32()
+    t.nodes.push(node)
+    if parent == NO_NODE {
+        if t.last_root == NO_NODE {
+            t.first_root = idx
+        } else {
+            t.nodes[t.last_root.to_u64()].next_sib = idx
+        }
+        t.last_root = idx
+        t.root_count += 1u32
+    } else {
+        let p = parent.to_u64()
+        let lc = t.nodes[p].last_child
+        if lc == NO_NODE {
+            t.nodes[p].first_child = idx
+        } else {
+            t.nodes[lc.to_u64()].next_sib = idx
+        }
+        t.nodes[p].last_child = idx
+        t.nodes[p].child_count += 1u32
+    }
+    idx
+}
+
+pub fn Tree.ensure_extra(mut t: Tree, idx: u64) -> u64 {
+    let ei = t.nodes[idx].extra_idx
+    if ei != NO_NODE { return ei.to_u64() }
+    let ni = t.extras.len()
+    t.extras.push(NodeExtra.new())
+    t.nodes[idx].extra_idx = ni.to_u32()
+    ni
+}
+
+pub fn Tree.push_attr_unchecked(mut t: Tree, idx: u64, name: str, val: str) {
+    let ns = t.intern(name)
+    let vs = t.intern(val)
+    let off = t.nodes[idx].attr_off.to_u64()
+    let len = t.nodes[idx].attr_len.to_u64()
+    if len == 0u64 {
+        t.nodes[idx].attr_off = t.attrs.len().to_u32()
+    } else if off + len != t.attrs.len() {
+        let new_off = t.attrs.len().to_u32()
+        for i in 0..len {
+            let rec = t.attrs[off + i]
+            t.attrs.push(rec)
+        }
+        t.nodes[idx].attr_off = new_off
+    }
+    t.attrs.push(AttrRec { name: ns, val: vs })
+    t.nodes[idx].attr_len = (len + 1u64).to_u16()
+}
+
+pub fn Tree.set_attr(mut t: Tree, idx: u64, name: str, val: str) {
+    let off = t.nodes[idx].attr_off.to_u64()
+    let len = t.nodes[idx].attr_len.to_u64()
+    for i in 0..len {
+        if t.span_eq_str(t.attrs[off + i].name, name) {
+            t.attrs[off + i].val = t.intern(val)
+            return
+        }
+    }
+    t.push_attr_unchecked(idx, name, val)
+}
+
+pub fn Tree.add_class(mut t: Tree, idx: u64, cls: str) {
+    let off = t.nodes[idx].attr_off.to_u64()
+    let len = t.nodes[idx].attr_len.to_u64()
+    for i in 0..len {
+        if t.span_eq_str(t.attrs[off + i].name, "class") {
+            let cur = t.attrs[off + i].val
+            if cur.len == 0u32 {
+                t.attrs[off + i].val = t.intern(cls)
+            } else {
+                let start = t.strs.len().to_u32()
+                let clo = cur.off.to_u64()
+                let clen = cur.len.to_u64()
+                // Fast path: extend in place if `cur` is at the tail of `strs`.
+                if clo + clen == t.strs.len() {
+                    t.strs.push_byte(' ')
+                    t.strs.push_str(cls)
+                    t.attrs[off + i].val = StrSpan { off: cur.off, len: (clen + 1u64 + cls.len()).to_u32() }
+                } else {
+                    let prev = t.span_str(cur)
+                    t.strs.push_str(prev)
+                    t.strs.push_byte(' ')
+                    t.strs.push_str(cls)
+                    t.attrs[off + i].val = StrSpan { off: start, len: (clen + 1u64 + cls.len()).to_u32() }
+                }
+            }
+            return
+        }
+    }
+    t.push_attr_unchecked(idx, "class", cls)
+}
+
+pub fn Tree.push_handler(mut t: Tree, idx: u64, hs: HandlerSpec) {
+    let off = t.nodes[idx].handler_off.to_u64()
+    let len = t.nodes[idx].handler_len.to_u64()
+    if len == 0u64 {
+        t.nodes[idx].handler_off = t.handlers.len().to_u32()
+    } else if off + len != t.handlers.len() {
+        let new_off = t.handlers.len().to_u32()
+        for i in 0..len {
+            let rec = t.handlers[off + i]
+            t.handlers.push(rec)
+        }
+        t.nodes[idx].handler_off = new_off
+    }
+    t.handlers.push(hs)
+    t.nodes[idx].handler_len = (len + 1u64).to_u16()
+}
+
+pub fn Tree.set_str_prop(mut t: Tree, idx: u64, name: str, val: str) {
+    let ei = t.ensure_extra(idx)
+    let len = t.extras[ei].str_props.len()
+    for i in 0..len {
+        if t.span_eq_str(t.extras[ei].str_props[i].name, name) {
+            t.extras[ei].str_props[i].val = t.intern(val)
+            return
+        }
+    }
+    let ns = t.intern(name)
+    let vs = t.intern(val)
+    t.extras[ei].str_props.push(AttrRec { name: ns, val: vs })
+}
+
+pub fn Tree.set_bool_prop(mut t: Tree, idx: u64, name: str, val: bool) {
+    let ei = t.ensure_extra(idx)
+    let len = t.extras[ei].bool_props.len()
+    for i in 0..len {
+        if t.span_eq_str(t.extras[ei].bool_props[i].name, name) {
+            t.extras[ei].bool_props[i].val = val
+            return
+        }
+    }
+    let ns = t.intern(name)
+    t.extras[ei].bool_props.push(BoolPropRec { name: ns, val })
+}
+
+pub fn Tree.add_binding(mut t: Tree, idx_u32: u32, move prop: Prop, num: Num) {
+    let ei = t.ensure_extra(idx_u32.to_u64())
+    if t.extras[ei].bindings.is_empty() {
+        t.bound_nodes.push(idx_u32)
+    }
+    t.extras[ei].bindings.push(BindSpec { prop: move prop, num: num.clone() })
+}

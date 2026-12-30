@@ -1,0 +1,170 @@
+/// `@derive(web.Wire)` — compile-time binary codec + 64-bit structural schema hash.
+/// Supports structs (including `priv` and empty structs) and enums (unit, tuple, and struct variants).
+/// The schema fingerprint mixes the type path, kind, every field/variant name and ordinal,
+/// and every field's `Wire.schema()` so adding, renaming, reordering, or retyping a field
+/// (including inside a nested type) changes the hash and triggers a clean HMR reset or `migrate`.
+namespace web
+
+priv fn wire_schema_fields(
+    mut b: std.meta.Builder,
+    tr: std.meta.Def,
+    mix_fn: std.meta.Def,
+    seed: std.meta.Expr,
+    fields: [std.meta.Field],
+) -> std.meta.Expr {
+    let acc = seed
+    for i in 0..fields.len() {
+        let f = fields[i]
+        let name_h = wire_hash(FNV_OFFSET, f.name)
+        let nh_expr = std.meta.u64_lit(mut b, name_h)
+        acc = std.meta.fn_call(mut b, mix_fn, [std.meta.read_arg(acc), std.meta.read_arg(nh_expr)])
+        let f_schema = std.meta.trait_call_typed(mut b, tr, "schema", [f.ty], [])
+        acc = std.meta.fn_call(mut b, mix_fn, [std.meta.read_arg(acc), std.meta.read_arg(f_schema)])
+    }
+    acc
+}
+
+priv fn wire_put_fields(
+    mut b: std.meta.Builder,
+    tr: std.meta.Def,
+    fields: [std.meta.Field],
+    from_param: bool,
+    tag: Option<u64>,
+) -> std.meta.Expr {
+    let stmts: Vec<std.meta.Expr> = []
+    if tag is .Some(idx) {
+        let out = std.meta.param(mut b, 1u32)
+        let tag_lit = std.meta.u64_lit(mut b, idx)
+        let u64_t = std.meta.u64_ty(mut b)
+        stmts.push(std.meta.trait_call_typed(
+            mut b, tr, "put", [u64_t],
+            [std.meta.read_arg(tag_lit), std.meta.inout_arg(out)],
+        ))
+    }
+    for i in 0..fields.len() {
+        let f = fields[i]
+        let val = if from_param {
+            let x = std.meta.param(mut b, 0u32)
+            std.meta.field_expr(mut b, x, f.name)
+        } else {
+            std.meta.local(mut b, "f_${f.name}")
+        }
+        let out = std.meta.param(mut b, 1u32)
+        stmts.push(std.meta.trait_call_typed(
+            mut b, tr, "put", [f.ty],
+            [std.meta.read_arg(val), std.meta.inout_arg(out)],
+        ))
+    }
+    std.meta.block_stmts(mut b, stmts)
+}
+
+priv fn wire_take_fields(
+    mut b: std.meta.Builder,
+    target: std.meta.Def,
+    tr: std.meta.Def,
+    fields: [std.meta.Field],
+    variant: Option<str>,
+    positional: bool,
+) -> std.meta.Expr {
+    let steps: Vec<std.meta.Step> = []
+    let inits: Vec<std.meta.FieldInit> = []
+    for i in 0..fields.len() {
+        let f = fields[i]
+        let lname = "w_${i}"
+        let src = std.meta.param(mut b, 0u32)
+        let call = std.meta.trait_call_typed(mut b, tr, "take", [f.ty], [std.meta.inout_arg(src)])
+        let prop = std.meta.push_expr(mut b, std.meta.ExprNode.Propagate { value: call })
+        steps.push(std.meta.Step.Let { name: lname.clone(), ty: f.ty, value: prop })
+        let loc = std.meta.local(mut b, lname)
+        inits.push(std.meta.FieldInit { name: f.name.clone(), value: loc })
+    }
+    let built = match variant {
+        .None => std.meta.quote_record(mut b, target, inits),
+        .Some(vname) => {
+            if positional {
+                std.meta.positional_variant(mut b, target, vname, inits)
+            } else if inits.is_empty() {
+                std.meta.enum_unit(mut b, target, vname)
+            } else {
+                quote { $target.$vname { ..$inits } }
+            }
+        },
+    }
+    std.meta.seq(mut b, steps, built)
+}
+
+priv fn wire_impl(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    std.meta.check_target_non_linear(s)?
+    let mix_fn = std.meta.declared_use(s, "web.wire_mix")?
+    let err_def = std.meta.declared_use(s, "web.WireError")?
+    let info = std.meta.def_info(s, s.target)
+    let type_key = if !info.path.is_empty() { info.path.clone() } else { info.name.clone() }
+    let b = std.meta.builder(s)
+    let tr = s.trait_def
+    let target = s.target
+
+    let (schema_body, put_body, take_body) = match info.shape {
+        std.meta.DefShape.Struct { fields, .. } => {
+            let base = wire_mix(wire_hash(FNV_OFFSET, "struct:${type_key}"), fields.len())
+            let seed = std.meta.u64_lit(mut b, base)
+            let sc = wire_schema_fields(mut b, tr, mix_fn, seed, fields)
+            let pt = wire_put_fields(mut b, tr, fields, true, .None)
+            let tk = wire_take_fields(mut b, target, tr, fields, .None, false)
+            (sc, pt, tk)
+        },
+        std.meta.DefShape.Enum { variants, .. } => {
+            let base = wire_mix(wire_hash(FNV_OFFSET, "enum:${type_key}"), variants.len())
+            let sc = std.meta.u64_lit(mut b, base)
+            for i in 0..variants.len() {
+                let v = variants[i]
+                let vh = wire_mix(wire_hash(FNV_OFFSET, v.name), i)
+                let vh_expr = std.meta.u64_lit(mut b, vh)
+                sc = std.meta.fn_call(mut b, mix_fn, [std.meta.read_arg(sc), std.meta.read_arg(vh_expr)])
+                let fc_expr = std.meta.u64_lit(mut b, v.fields.len())
+                sc = std.meta.fn_call(mut b, mix_fn, [std.meta.read_arg(sc), std.meta.read_arg(fc_expr)])
+                sc = wire_schema_fields(mut b, tr, mix_fn, sc, v.fields)
+            }
+
+            let arms: Vec<std.meta.MatchArm> = []
+            let bad_tag = std.meta.enum_unit(mut b, err_def, "BadTag")
+            let dec = std.meta.push_expr(mut b, std.meta.ExprNode.Fail { value: bad_tag })
+            for j in 0..variants.len() {
+                let i = variants.len() - 1u64 - j
+                let v = variants[i]
+                let pat = std.meta.variant_bind_pat(mut b, target, v.name, "f_", v.fields)
+                let body = wire_put_fields(mut b, tr, v.fields, false, .Some(i))
+                arms.push(std.meta.arm(mut b, pat, body))
+
+                let tag_loc = std.meta.local(mut b, "tag")
+                let idx_lit = std.meta.u64_lit(mut b, i)
+                let pos = v.positional || std.meta.is_positional(v.fields.view_of())
+                let rec = wire_take_fields(mut b, target, tr, v.fields, .Some(v.name.clone()), pos)
+                dec = quote { if $tag_loc == $idx_lit { $rec } else { $dec } }
+            }
+            let x = std.meta.param(mut b, 0u32)
+            let pt = std.meta.match_expr(mut b, x, arms)
+
+            let u64_t = std.meta.u64_ty(mut b)
+            let src = std.meta.param(mut b, 0u32)
+            let read_tag = std.meta.trait_call_typed(mut b, tr, "take", [u64_t], [std.meta.inout_arg(src)])
+            let read_tag_p = std.meta.push_expr(mut b, std.meta.ExprNode.Propagate { value: read_tag })
+            let tk = std.meta.let_expr(mut b, "tag", u64_t, read_tag_p, dec)
+            (sc, pt, tk)
+        },
+        _ => fail std.meta.Refused { field: "", reason: "web.Wire can only be derived on structs and enums" },
+    }
+
+    let mode = std.meta.OverflowMode.Default
+    std.meta.emit(b, [
+        std.meta.ImplFn { name: "schema", overflow: mode, body: schema_body },
+        std.meta.ImplFn { name: "put", overflow: mode, body: put_body },
+        std.meta.ImplFn { name: "take", overflow: mode, body: take_body },
+    ])
+}
+
+@budget(max_steps: 2000000)
+pub fn derive_wire(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try { wire_impl(s)? } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}

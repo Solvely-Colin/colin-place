@@ -1,0 +1,606 @@
+/// Direct-to-bytes SSR HTML sink (`SsrSink`) and full-document `web.page` / `web.page_bytes`.
+/// Emits escaped HTML straight into a single `std.bytes.Bytes` buffer with zero per-node
+/// `Tree` or `Vec` allocations, preserving exact parity with `render_tree_html`.
+namespace web
+
+priv const SSR_NORMAL: u8 = 0u8
+priv const SSR_VOID: u8 = 1u8
+priv const SSR_TEXTAREA: u8 = 2u8
+priv const SSR_SELECT: u8 = 3u8
+priv const SSR_OPTGROUP: u8 = 4u8
+priv const SSR_OPTION: u8 = 5u8
+priv const SSR_NO_SEL: u32 = 0xffff_ffffu32
+
+@derive(Copy)
+pub struct SsrFrame {
+    pub tag_off: u32
+    pub tag_len: u16
+    pub kind: u8
+    pub has_selected: bool
+    pub buf_opt: bool
+    pub owns_sel: bool
+    pub suppressed_here: bool
+    pub sel_off: u32
+    pub sel_len: u32
+}
+
+pub struct SsrSink {
+    pub out: std.bytes.Bytes
+    priv tag_buf: std.bytes.Bytes
+    priv sel_buf: std.bytes.Bytes
+    priv stack: Vec<SsrFrame>
+    priv tag_open: bool
+    priv attr_start: u64
+    priv class_end: u64
+    priv class_empty: bool
+    priv pending_val: std.bytes.Bytes
+    priv has_pending_val: bool
+    priv opt_text: std.bytes.Bytes
+    priv opt_html: std.bytes.Bytes
+    priv suppress_depth: u32
+}
+
+pub fn SsrSink.empty() -> SsrSink {
+    SsrSink {
+        out: std.bytes.Bytes.new(),
+        tag_buf: std.bytes.Bytes.new(),
+        sel_buf: std.bytes.Bytes.new(),
+        stack: [],
+        tag_open: false,
+        attr_start: 0u64,
+        class_end: 0u64,
+        class_empty: false,
+        pending_val: std.bytes.Bytes.new(),
+        has_pending_val: false,
+        opt_text: std.bytes.Bytes.new(),
+        opt_html: std.bytes.Bytes.new(),
+        suppress_depth: 0u32,
+    }
+}
+
+pub fn SsrSink.with_capacity(cap: u64) -> SsrSink {
+    SsrSink {
+        out: std.bytes.Bytes.with_capacity(cap),
+        tag_buf: std.bytes.Bytes.with_capacity(64u64),
+        sel_buf: std.bytes.Bytes.new(),
+        stack: Vec.with_capacity<SsrFrame>(16u64),
+        tag_open: false,
+        attr_start: 0u64,
+        class_end: 0u64,
+        class_empty: false,
+        pending_val: std.bytes.Bytes.new(),
+        has_pending_val: false,
+        opt_text: std.bytes.Bytes.new(),
+        opt_html: std.bytes.Bytes.new(),
+        suppress_depth: 0u32,
+    }
+}
+
+priv fn ssr_tag_kind(tag: str) -> u8 {
+    let n = tag.len()
+    if n == 0u64 { return SSR_NORMAL }
+    let b0 = tag.byte(0u64)
+    // Fast reject for the most common HTML tags (div, span, tr, td, a, p, h1..h6, li, ul).
+    if b0 == 'd' || b0 == 'p' || b0 == 'u' { return SSR_NORMAL }
+    if b0 == 't' {
+        if n == 8u64 && tag == "textarea" { return SSR_TEXTAREA }
+        if n == 5u64 && tag == "track" { return SSR_VOID }
+        return SSR_NORMAL
+    }
+    if b0 == 's' {
+        if n == 6u64 && tag == "select" { return SSR_SELECT }
+        if n == 6u64 && tag == "source" { return SSR_VOID }
+        return SSR_NORMAL
+    }
+    if b0 == 'o' {
+        if n == 6u64 && tag == "option" { return SSR_OPTION }
+        if n == 8u64 && tag == "optgroup" { return SSR_OPTGROUP }
+        return SSR_NORMAL
+    }
+    if is_void_tag(tag) { SSR_VOID } else { SSR_NORMAL }
+}
+
+priv fn ssr_bytes_eq(a: std.bytes.Bytes, b: std.bytes.Bytes, b_off: u64, b_len: u64) -> bool {
+    if a.len() != b_len { return false }
+    for i in 0..b_len {
+        if a.byte(i) != b.byte(b_off + i) { return false }
+    }
+    true
+}
+
+priv fn ssr_write_attr_raw(mut out: std.bytes.Bytes, name: str, val: str) {
+    out.push_byte(' ')
+    out.push_str(name)
+    if !val.is_empty() || !is_bool_attr(name) {
+        out.push_str("=\"")
+        push_escaped(mut out, val)
+        out.push_byte('"')
+    }
+}
+
+/// Finds an existing attribute `name` inside `out[start..out.len()]` (which contains
+/// only ` name` or ` name="..."` segments produced by `SsrSink`). Returns `(seg_start, seg_end)`
+/// where `seg_start` is the leading space.
+priv fn ssr_find_attr(out: std.bytes.Bytes, start: u64, name: str) -> Option<(u64, u64)> {
+    let end = out.len()
+    let nlen = name.len()
+    let i = start
+    while i < end {
+        if out.byte(i) != ' ' { i += 1u64; continue }
+        let seg = i
+        i += 1u64
+        let ns = i
+        while i < end && out.byte(i) != '=' && out.byte(i) != ' ' { i += 1u64 }
+        let ne = i
+        let matched = (ne - ns) == nlen && (for k in 0..nlen {
+            if out.byte(ns + k) != name.byte(k) { break false }
+        } else { true })
+        if i < end && out.byte(i) == '=' {
+            i += 1u64
+            if i < end && out.byte(i) == '"' {
+                i += 1u64
+                while i < end && out.byte(i) != '"' { i += 1u64 }
+                if i < end { i += 1u64 }
+            }
+        }
+        if matched { return .Some((seg, i)) }
+    }
+    .None
+}
+
+priv fn ssr_splice_remove(mut out: std.bytes.Bytes, lo: u64, hi: u64) {
+    let len = out.len()
+    if hi < len {
+        out.copy_within(lo, hi, len - hi)
+    }
+    out.truncate(len - (hi - lo))
+}
+
+priv fn ssr_parent_sel(s: SsrSink) -> (u32, u32) {
+    let n = s.stack.len()
+    if n < 2u64 { return (SSR_NO_SEL, 0u32) }
+    let p = s.stack[n - 2u64]
+    (p.sel_off, p.sel_len)
+}
+
+@inline(never)
+pub fn SsrSink.flush_open(mut s: SsrSink) {
+    if !s.tag_open { return }
+    s.tag_open = false
+    s.class_end = 0u64
+    s.class_empty = false
+    let n = s.stack.len()
+    if n == 0u64 { return }
+    let top = n - 1u64
+    let kind = s.stack[top].kind
+    if kind == SSR_NORMAL || kind == SSR_VOID {
+        s.out.push_byte('>')
+        return
+    }
+    if kind == SSR_TEXTAREA {
+        s.out.push_byte('>')
+        if s.has_pending_val {
+            let pv = std.text.from_utf8_lossy(s.pending_val.view_of())
+            if !pv.is_empty() && pv.byte(0u64) == '\n' {
+                s.out.push_byte('\n')
+            }
+            push_escaped(mut s.out, pv)
+            s.pending_val.clear()
+            s.has_pending_val = false
+            s.stack[top].suppressed_here = true
+            s.suppress_depth += 1u32
+        }
+        return
+    }
+    if kind == SSR_SELECT {
+        if s.has_pending_val {
+            let off = s.sel_buf.len().to_u32()
+            let len = s.pending_val.len().to_u32()
+            s.sel_buf.push_bytes(s.pending_val.view_of())
+            s.stack[top].sel_off = off
+            s.stack[top].sel_len = len
+            s.stack[top].owns_sel = true
+            s.pending_val.clear()
+            s.has_pending_val = false
+        }
+        s.out.push_byte('>')
+        return
+    }
+    if kind == SSR_OPTGROUP {
+        let (po, pl) = ssr_parent_sel(s)
+        s.stack[top].sel_off = po
+        s.stack[top].sel_len = pl
+        s.out.push_byte('>')
+        return
+    }
+    // SSR_OPTION
+    let (po, pl) = ssr_parent_sel(s)
+    if !s.stack[top].has_selected && po != SSR_NO_SEL {
+        if s.has_pending_val {
+            if ssr_bytes_eq(s.pending_val, s.sel_buf, po.to_u64(), pl.to_u64()) {
+                s.out.push_str(" selected")
+                s.stack[top].has_selected = true
+            }
+            s.pending_val.clear()
+            s.has_pending_val = false
+            s.out.push_byte('>')
+        } else {
+            // Text-only <option>: defer closing '>' until close_el sees its text.
+            s.opt_text.clear()
+            s.opt_html.clear()
+            s.stack[top].buf_opt = true
+        }
+    } else {
+        s.pending_val.clear()
+        s.has_pending_val = false
+        s.out.push_byte('>')
+    }
+}
+
+@inline(never)
+pub fn SsrSink.open_el(mut s: SsrSink, tag: str, a: Attrs) {
+    if s.suppress_depth > 0u32 {
+        s.suppress_depth += 1u32
+        return
+    }
+    if s.tag_open { s.flush_open() }
+    if s.suppress_depth > 0u32 {
+        s.suppress_depth += 1u32
+        return
+    }
+    // If a text-only <option> unexpectedly contains a child element, flush its buffered head.
+    let sn = s.stack.len()
+    if sn > 0u64 && s.stack[sn - 1u64].buf_opt {
+        s.stack[sn - 1u64].buf_opt = false
+        s.out.push_byte('>')
+        s.out.push_bytes(s.opt_html.view_of())
+        s.opt_html.clear()
+        s.opt_text.clear()
+    }
+    let kind = ssr_tag_kind(tag)
+    let toff = s.tag_buf.len().to_u32()
+    let tlen = tag.len().to_u16()
+    s.tag_buf.push_str(tag)
+    s.stack.push(SsrFrame {
+        tag_off: toff,
+        tag_len: tlen,
+        kind,
+        has_selected: false,
+        buf_opt: false,
+        owns_sel: false,
+        suppressed_here: false,
+        sel_off: SSR_NO_SEL,
+        sel_len: 0u32,
+    })
+    s.out.push_byte('<')
+    s.out.push_str(tag)
+    s.attr_start = s.out.len()
+    s.class_end = 0u64
+    s.class_empty = false
+    s.has_pending_val = false
+    s.tag_open = true
+
+    if !a.id.is_empty() {
+        s.out.push_str(" id=\"")
+        push_escaped(mut s.out, a.id)
+        s.out.push_byte('"')
+    }
+    if !a.class.is_empty() {
+        s.out.push_str(" class=\"")
+        push_escaped(mut s.out, a.class)
+        s.class_end = s.out.len()
+        s.class_empty = false
+        s.out.push_byte('"')
+    }
+    if !a.role.is_empty() {
+        s.out.push_str(" role=\"")
+        push_escaped(mut s.out, a.role)
+        s.out.push_byte('"')
+    }
+    if !a.label.is_empty() {
+        s.out.push_str(" aria-label=\"")
+        push_escaped(mut s.out, a.label)
+        s.out.push_byte('"')
+    }
+    if !a.title.is_empty() {
+        s.out.push_str(" title=\"")
+        push_escaped(mut s.out, a.title)
+        s.out.push_byte('"')
+    }
+    match a.tab {
+        .Natural => (),
+        .Yes => s.out.push_str(" tabindex=\"0\""),
+        .Skip => s.out.push_str(" tabindex=\"-1\""),
+    }
+    if a.decorative { s.out.push_str(" aria-hidden=\"true\"") }
+    if a.hidden { s.out.push_str(" hidden") }
+    if a.inert { s.out.push_str(" inert") }
+    if a.disabled { s.out.push_str(" disabled") }
+    if a.autofocus { s.out.push_str(" autofocus") }
+    match a.dir {
+        .Inherit => (),
+        .Auto => s.out.push_str(" dir=\"auto\""),
+        .Ltr => s.out.push_str(" dir=\"ltr\""),
+        .Rtl => s.out.push_str(" dir=\"rtl\""),
+    }
+    if !a.lang.is_empty() {
+        s.out.push_str(" lang=\"")
+        push_escaped(mut s.out, a.lang)
+        s.out.push_byte('"')
+    }
+}
+
+@inline(never)
+pub fn SsrSink.close_el(mut s: SsrSink) {
+    if s.suppress_depth > 0u32 {
+        let sn = s.stack.len()
+        if s.suppress_depth == 1u32 && sn > 0u64 && s.stack[sn - 1u64].suppressed_here {
+            s.suppress_depth = 0u32
+        } else {
+            s.suppress_depth -= 1u32
+            return
+        }
+    }
+    if s.tag_open {
+        s.flush_open()
+        let sn = s.stack.len()
+        if s.suppress_depth == 1u32 && sn > 0u64 && s.stack[sn - 1u64].suppressed_here {
+            s.suppress_depth = 0u32
+        }
+    }
+    let f = s.stack.pop() catch { std.NotFound { .. } => return }
+    if f.buf_opt {
+        let sn = s.stack.len()
+        if sn > 0u64 {
+            let p = s.stack[sn - 1u64]
+            if p.sel_off != SSR_NO_SEL && ssr_bytes_eq(s.opt_text, s.sel_buf, p.sel_off.to_u64(), p.sel_len.to_u64()) {
+                s.out.push_str(" selected")
+            }
+        }
+        s.out.push_byte('>')
+        s.out.push_bytes(s.opt_html.view_of())
+        s.opt_html.clear()
+        s.opt_text.clear()
+    }
+    if f.owns_sel {
+        s.sel_buf.truncate(f.sel_off.to_u64())
+    }
+    let toff = f.tag_off.to_u64()
+    if f.kind != SSR_VOID {
+        s.out.push_str("</")
+        let tview = s.tag_buf.view_of()
+        s.out.push_bytes(tview[toff..(toff + f.tag_len.to_u64())])
+        s.out.push_byte('>')
+    }
+    s.tag_buf.truncate(toff)
+}
+
+@inline(never)
+pub fn SsrSink.push_text(mut s: SsrSink, text: str) {
+    if s.suppress_depth > 0u32 { return }
+    if s.tag_open { s.flush_open() }
+    if s.suppress_depth > 0u32 { return }
+    let sn = s.stack.len()
+    if sn > 0u64 && s.stack[sn - 1u64].buf_opt {
+        s.opt_text.push_str(text)
+        push_escaped(mut s.opt_html, text)
+        return
+    }
+    push_escaped(mut s.out, text)
+}
+
+pub fn SsrSink.push_raw_str(mut s: SsrSink, html: str) {
+    if s.suppress_depth > 0u32 { return }
+    if s.tag_open { s.flush_open() }
+    if s.suppress_depth > 0u32 { return }
+    let sn = s.stack.len()
+    if sn > 0u64 && s.stack[sn - 1u64].buf_opt {
+        s.opt_html.push_str(html)
+        return
+    }
+    s.out.push_str(html)
+}
+
+pub fn SsrSink.push_raw_bytes(mut s: SsrSink, html: [u8]) {
+    if s.suppress_depth > 0u32 { return }
+    if s.tag_open { s.flush_open() }
+    if s.suppress_depth > 0u32 { return }
+    let sn = s.stack.len()
+    if sn > 0u64 && s.stack[sn - 1u64].buf_opt {
+        s.opt_html.push_bytes(html)
+        return
+    }
+    s.out.push_bytes(html)
+}
+
+@inline(never)
+pub fn SsrSink.set_attr(mut s: SsrSink, name: str, val: str) {
+    if !s.tag_open || s.suppress_depth > 0u32 { return }
+    let top = s.stack.len() - 1u64
+    let kind = s.stack[top].kind
+    if name == "value" {
+        if kind == SSR_TEXTAREA || kind == SSR_SELECT {
+            s.pending_val.clear()
+            s.pending_val.push_str(val)
+            s.has_pending_val = true
+            return
+        }
+        if kind == SSR_OPTION {
+            s.pending_val.clear()
+            s.pending_val.push_str(val)
+            s.has_pending_val = true
+        }
+    }
+    if name == "selected" { s.stack[top].has_selected = true }
+    if s.out.len() > s.attr_start {
+        if ssr_find_attr(s.out, s.attr_start, name) is .Some((lo, hi)) {
+            let removed = hi - lo
+            ssr_splice_remove(mut s.out, lo, hi)
+            if name == "class" {
+                s.class_end = 0u64
+                s.class_empty = false
+            } else if s.class_end >= hi {
+                s.class_end -= removed
+            }
+        }
+    }
+    if name == "class" {
+        s.out.push_str(" class=\"")
+        push_escaped(mut s.out, val)
+        s.class_end = s.out.len()
+        s.class_empty = val.is_empty()
+        s.out.push_byte('"')
+    } else {
+        ssr_write_attr_raw(mut s.out, name, val)
+    }
+}
+
+@inline(never)
+pub fn SsrSink.add_class(mut s: SsrSink, cls: str) {
+    if !s.tag_open || s.suppress_depth > 0u32 || cls.is_empty() { return }
+    if s.class_end == 0u64 {
+        s.out.push_str(" class=\"")
+        push_escaped(mut s.out, cls)
+        s.class_end = s.out.len()
+        s.class_empty = false
+        s.out.push_byte('"')
+        return
+    }
+    let ce = s.class_end
+    let tail_len = s.out.len() - ce
+    if tail_len == 1u64 {
+        // Fast path: `class="..."` is the last attribute written so far.
+        s.out.truncate(ce)
+        if !s.class_empty { s.out.push_byte(' ') }
+        push_escaped(mut s.out, cls)
+        s.class_end = s.out.len()
+        s.class_empty = false
+        s.out.push_byte('"')
+        return
+    }
+    let tail = std.bytes.Bytes.with_capacity(tail_len)
+    tail.push_bytes(s.out.view_of()[ce..s.out.len()])
+    s.out.truncate(ce)
+    if !s.class_empty { s.out.push_byte(' ') }
+    push_escaped(mut s.out, cls)
+    s.class_end = s.out.len()
+    s.class_empty = false
+    s.out.push_bytes(tail.view_of())
+}
+
+pub fn SsrSink.set_str_prop(mut s: SsrSink, name: str, val: str) {
+    if !s.tag_open || s.suppress_depth > 0u32 { return }
+    if name != "value" { return }
+    s.set_attr("value", val)
+}
+
+pub fn SsrSink.set_bool_prop(mut s: SsrSink, name: str, val: bool) {
+    if !s.tag_open || s.suppress_depth > 0u32 || !val { return }
+    let top = s.stack.len() - 1u64
+    if name == "checked" {
+        s.out.push_str(" checked")
+    } else if name == "disabled" {
+        s.out.push_str(" disabled")
+    } else if name == "selected" && !s.stack[top].has_selected {
+        s.out.push_str(" selected")
+        s.stack[top].has_selected = true
+    }
+}
+
+priv fn write_page_head(head: Head, mut out: std.bytes.Bytes) {
+    out.push_str("<!doctype html><html lang=\"")
+    if head.lang.is_empty() { out.push_str("en") } else { push_escaped(mut out, head.lang) }
+    out.push_byte('"')
+    match head.dir {
+        .Rtl => out.push_str(" dir=\"rtl\""),
+        .Auto => out.push_str(" dir=\"auto\""),
+        _ => (),
+    }
+    out.push_str("><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+    if !head.title.is_empty() {
+        out.push_str("<title>")
+        push_escaped(mut out, head.title)
+        out.push_str("</title>")
+    }
+    if !head.description.is_empty() {
+        out.push_str("<meta name=\"description\" content=\"")
+        push_escaped(mut out, head.description)
+        out.push_str("\">")
+    }
+    if !head.theme_color.is_empty() {
+        out.push_str("<meta name=\"theme-color\" content=\"")
+        push_escaped(mut out, head.theme_color)
+        out.push_str("\">")
+    }
+    if head.noindex {
+        out.push_str("<meta name=\"robots\" content=\"noindex\">")
+    }
+    if !head.icon.is_empty() && is_safe_url(head.icon) {
+        out.push_str("<link rel=\"icon\" href=\"")
+        push_escaped(mut out, head.icon)
+        out.push_str("\">")
+    }
+    if !head.styles.is_empty() && is_safe_url(head.styles) {
+        out.push_str("<link rel=\"stylesheet\" href=\"")
+        push_escaped(mut out, head.styles)
+        out.push_str("\">")
+    }
+    if !head.preload.is_empty() && is_safe_url(head.preload) {
+        out.push_str("<link rel=\"preload\" href=\"")
+        push_escaped(mut out, head.preload)
+        out.push_str("\" as=\"fetch\" crossorigin>")
+    }
+    for i in 0..head.more.len() {
+        let t = head.more[i]
+        out.push_byte('<')
+        out.push_str(t.kind)
+        for j in 0..t.attrs.len() {
+            let (k, val) = t.attrs[j]
+            if is_safe_attr_name(k) && (!is_url_attr(k) || is_safe_url(val)) {
+                out.push_byte(' ')
+                out.push_str(k)
+                out.push_str("=\"")
+                push_escaped(mut out, val)
+                out.push_byte('"')
+            }
+        }
+        out.push_byte('>')
+        if !is_void_tag(t.kind) {
+            out.push_str(t.body)
+            out.push_str("</")
+            out.push_str(t.kind)
+            out.push_byte('>')
+        }
+    }
+    out.push_str("</head><body>")
+}
+
+/// Renders an SSR HTML fragment directly to a UTF-8 string (zero `Tree` allocation).
+pub fn render_html(body: (mut View<Empty>) -> ()) -> str {
+    let v = View.from_core<Empty>(ViewCore.new_ssr(1024u64))
+    body(mut v)
+    let View { core, routed: _ } = v
+    core.into_ssr_html()
+}
+
+/// Renders a full HTML document directly into a UTF-8 byte buffer (zero `Tree` allocation).
+pub fn page_bytes(head: Head, body: (mut View<Empty>) -> ()) -> Vec<u8> {
+    let v = View.from_core<Empty>(ViewCore.new_ssr(4096u64))
+    write_page_head(head, mut v.core.ssr.out)
+    body(mut v)
+    v.core.ssr.flush_open()
+    v.core.ssr.out.push_str("</body></html>")
+    let View { core, routed: _ } = v
+    core.into_ssr_bytes()
+}
+
+/// Renders a full HTML document directly into a UTF-8 `str` (zero `Tree` allocation).
+pub fn page(head: Head, body: (mut View<Empty>) -> ()) -> str {
+    let v = View.from_core<Empty>(ViewCore.new_ssr(4096u64))
+    write_page_head(head, mut v.core.ssr.out)
+    body(mut v)
+    v.core.ssr.flush_open()
+    v.core.ssr.out.push_str("</body></html>")
+    let View { core, routed: _ } = v
+    core.into_ssr_html()
+}

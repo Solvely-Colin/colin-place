@@ -1,0 +1,1621 @@
+/// colin.place engine island v3 (shell contract).
+/// Mounted by public/space/engine.js into an empty root (client-side only, no SSR props): the
+/// engine.js glue sends size / fit (u) / variant / scroll progress / visibility / current year /
+/// seen release ids / initial showcase data through one hidden input ("bus"); the island owns the
+/// canvas, the orbit, the moving names, the hero text, the details panel, the 5-minute poll and
+/// the seen-release rule. The portrait is a runtime slot (portrait.json/.bin/.raw), not WASM data.
+namespace engine.scene
+
+priv const TICK_MS: u32 = 15u32
+priv const POLL_TICKS: u32 = 20000u32   // 20000 * 15 ms = 5 minutes
+priv const PULSE_MS: u32 = 1400u32
+priv const LUNGE_M: f32 = 0.18f32       // release reaction: the whole object nods forward
+priv const SHARP_MAX: f32 = 1.8f32      // design px blur: at or below -> sharp mesh only
+priv const SPRITE_MIN: f32 = 2.8f32     // design px blur: at or above -> sprite only (stops are 0 or 1)
+priv const SWAY_RAD: f32 = 0.038f32
+priv const BOB_M: f32 = 0.030f32
+priv const LAT_M: f32 = 0.020f32
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct Props {
+    pub variant: i64 = 0i64
+}
+
+@derive(Eq, Show, web.Wire)
+pub struct Proj {
+    pub id: str = ""
+    pub name: str = ""
+    pub kind: str = ""
+    pub tagline: str = ""
+    pub status: str = ""
+    pub tag: str = ""
+    pub rel_id: i64 = 0i64
+    pub hi: str = "none"
+    pub prev: str = ""
+    pub pre: bool = false
+    pub url: str = ""
+    pub iso: str = ""
+    pub src: str = ""
+    pub home: str = ""
+}
+
+@derive(Eq, Show, web.Wire)
+pub struct State {
+    pub projs: Vec<Proj>
+    pub seen: Vec<i64>
+    pub variant: u8
+    pub sel: i64
+    pub pulse: Vec<u32>
+    pub p: f32
+    pub p_t: f32
+    pub on: bool
+    pub allow: bool
+    pub armed: bool
+    pub init: bool
+    pub t_ms: u32
+    pub year: i64
+    pub poll_k: u32
+    pub loaded: bool
+    pub w: f32
+    pub h: f32
+    pub dpr: f32
+    pub u: f32
+    pub ox: f32
+    pub oy: f32
+    pub tap_x: f32
+    pub tap_y: f32
+    pub tap_ok: bool
+    pub react_mask: u32
+    pub fail: u8
+    pub port_fails: u32
+    pub port_wait: u32
+    pub stage: u8
+    pub fetch_var: u8
+    pub tex_mask: u32
+    pub retry: u32
+    pub frames: u32
+    pub par_x: f32
+    pub par_y: f32
+    pub par_tx: f32
+    pub par_ty: f32
+    pub drag: bool
+    pub drag_x: f32
+    pub drag_y: f32
+    pub polls: u32
+    pub poll_ticks: u32
+    pub reactions: u32
+    pub changes: u32
+    pub port_stage: u8
+    pub port_verts: u32
+    pub port_idx: u32
+    pub port_iw: u32
+    pub port_vb: u32
+    pub port_ib: u32
+    pub port_tex: u32
+    pub port_w: u32
+    pub port_h: u32
+    pub port_mask: u32
+}
+
+@derive(Eq, Show, web.Wire)
+pub enum Msg {
+    Tick
+    Bus(str)
+    Select(i64)
+    Close
+    ParDown(f32, f32)
+    ParMove(f32, f32)
+    ParUp
+    ParCancel
+    Bin(Vec<u8>)
+    BinFail
+    Tex(u32, Vec<u8>)
+    TexFail(u32)
+    PortJson(str)
+    PortJsonFail
+    PortBin(Vec<u8>)
+    PortBinFail
+    PortTex(Vec<u8>)
+    PortTexFail
+    Polled(Result<str, str>)
+}
+
+// ── showcase.json (same shape as /api/showcase: schema 1 showcase record) ─────────────────────
+
+@derive(std.Json)
+priv struct DataFile {
+    schema: i64 = 0i64
+    projects: Vec<ProjData> = []
+}
+
+@derive(std.Json)
+priv struct ProjData {
+    id: str = ""
+    name: str = ""
+    kind: str = ""
+    tagline: str = ""
+    status: str = ""
+    source_url: str = ""
+    home_url: Option<str> = .None
+    previous_tag: Option<str> = .None
+    highlight: str = "none"
+    release: Option<RelData> = .None
+}
+
+@derive(std.Json)
+priv struct RelData {
+    id: i64 = 0i64
+    tag: str = ""
+    name: str = ""
+    published_at: str = ""
+    url: str = ""
+    prerelease: bool = false
+}
+
+priv fn proj_of(p: ProjData) -> Proj {
+    let home = match p.home_url { .Some(h) => h.clone(), .None => "" }
+    let prev = match p.previous_tag { .Some(x) => x.clone(), .None => "" }
+    match p.release {
+        .Some(r) => Proj {
+            id: p.id.clone(), name: p.name.clone(), kind: p.kind.clone(), tagline: p.tagline.clone(), status: p.status.clone(),
+            tag: r.tag.clone(), rel_id: r.id, hi: p.highlight.clone(), prev, pre: r.prerelease,
+            url: r.url.clone(), iso: date_part(r.published_at.clone()), src: p.source_url.clone(), home,
+        },
+        .None => Proj {
+            id: p.id.clone(), name: p.name.clone(), kind: p.kind.clone(), tagline: p.tagline.clone(), status: p.status.clone(),
+            tag: "", rel_id: 0i64, hi: "none", prev: "", pre: false,
+            url: p.source_url.clone(), iso: "", src: p.source_url.clone(), home,
+        },
+    }
+}
+
+priv fn date_part(iso: str) -> str {
+    if iso.len() >= 10u64 { iso[0u64..10u64].clone() } else { "" }
+}
+
+/// Link rule (feed.md): source_url is https://github.com/<owner>/<repo>; a release URL is exactly
+/// <source_url>/releases/tag/<tag>; a release id and tag go together. Anything else is bad data.
+priv fn links_ok(p: Proj) -> bool {
+    if p.src.len() <= 19u64 { return false }
+    if p.src[0u64..19u64] != "https://github.com/" { return false }
+    let path = p.src[19u64..p.src.len()]
+    let pb = std.bytes.of_str(path.clone())
+    let slashes = 0u64
+    let at = 0u64
+    for k in 0..pb.len() {
+        if pb[k] == 47u8 { slashes = slashes + 1u64; at = k }
+    }
+    if slashes != 1u64 || at == 0u64 || at + 1u64 >= path.len() { return false }
+    if p.rel_id > 0i64 {
+        if p.tag.is_empty() { return false }
+        if p.url != "${p.src}/releases/tag/${p.tag}" { return false }
+    } else {
+        if !p.tag.is_empty() { return false }
+    }
+    true
+}
+
+/// A showcase answer is accepted only when it is schema 1, holds each of the 8 known ids exactly once
+/// and every link passes the allowlist rule; missing/extra/duplicate projects reject the whole answer.
+pub fn parse_showcase(raw: str) -> Option<Vec<Proj>> {
+    let .Ok(file) = try { std.json.decode<DataFile>(raw)? } else { return .None }
+    if file.schema != 1i64 { return .None }
+    if file.projects.len() != engine.data.PROJ_IDS.len() { return .None }
+    let out: Vec<Proj> = []
+    for k in 0..engine.data.PROJ_IDS.len() {
+        let want = engine.data.PROJ_IDS[k]
+        let n = 0u64
+        let found: Option<Proj> = .None
+        for i in 0..file.projects.len() {
+            if file.projects[i].id == want {
+                n = n + 1u64
+                let pj = proj_of(file.projects[i])
+                if !links_ok(pj) { return .None }
+                found = .Some(pj)
+            }
+        }
+        if n != 1u64 { return .None }
+        match found {
+            .Some(p) => out.push(move p),
+            .None => return .None,
+        }
+    }
+    .Some(move out)
+}
+
+pub fn init(move _p: Props) -> State {
+    let projs: Vec<Proj> = []
+    let seen: Vec<i64> = []
+    let pulse: Vec<u32> = []
+    for k in 0..engine.data.PROJ_IDS.len() {
+        projs.push(Proj { id: engine.data.PROJ_IDS[k].clone(), name: engine.data.PROJ_IDS[k].clone() })
+        seen.push(0i64)
+        pulse.push(0u32)
+    }
+    State {
+        projs: move projs, seen: move seen, variant: 0u8, sel: -1i64, pulse: move pulse,
+        p: 0.0f32, p_t: 0.0f32, on: false, allow: false, armed: false, init: false, t_ms: 0u32, year: 2026i64, poll_k: POLL_TICKS, loaded: false,
+        w: 1600.0f32, h: 1000.0f32, dpr: 1.0f32, u: 1.0f32,
+        ox: 0.0f32, oy: 0.0f32, tap_x: 0.0f32, tap_y: 0.0f32, tap_ok: false, react_mask: 0u32, fail: 0u8,
+        port_fails: 0u32, port_wait: 0u32,
+        stage: 0u8, fetch_var: 0u8, tex_mask: 0u32, retry: 0u32, frames: 0u32,
+        par_x: 0.0f32, par_y: 0.0f32, par_tx: 0.0f32, par_ty: 0.0f32, drag: false, drag_x: 0.0f32, drag_y: 0.0f32,
+        polls: 0u32, poll_ticks: 0u32, reactions: 0u32, changes: 0u32,
+        port_stage: 0u8, port_verts: 0u32, port_idx: 0u32, port_iw: 2u32, port_vb: 0u32, port_ib: 0u32, port_tex: 0u32,
+        port_w: 0u32, port_h: 0u32, port_mask: 0u32,
+    }
+}
+
+/// First load. First-ever visit: mark the release ids seen, nothing to react to. Returning visitor:
+/// a release id newer than the last one this browser saw arms one reaction, fired after the first frame.
+priv fn load_first(mut s: State, p: Vec<Proj>) {
+    s.init = true
+    for i in 0..p.len() {
+        if s.seen[i] == 0i64 {
+            s.seen[i] = p[i].rel_id
+        } else if p[i].rel_id > s.seen[i] {
+            s.react_mask = s.react_mask | (1u32 << i.to_u32())
+        }
+        match p.get_cloned(i) {
+            .Some(x) => { s.projs[i] = move x },
+            .None => (),
+        }
+    }
+}
+
+/// Polled snapshot: only a strictly newer release id that this browser has not seen reacts, once.
+/// Answers with an older release, a release id/tag mismatch or links that differ from the accepted
+/// data (source/home) are rejected whole, so the last good data stays (item 11).
+priv fn apply_props(mut s: State, p: Vec<Proj>) -> bool {
+    if p.len() != s.projs.len() { return false }
+    for i in 0..p.len() {
+        let a = p[i]
+        let b = s.projs[i]
+        if !links_ok(a) { return false }
+        if a.src != b.src || a.home != b.home { return false }
+        if a.rel_id < b.rel_id { return false }
+        if a.rel_id == b.rel_id && a.tag != b.tag { return false }
+    }
+    let changed = false
+    for i in 0..p.len() {
+        let a = p[i]
+        let b = s.projs[i]
+        let same = a.tag == b.tag && a.rel_id == b.rel_id && a.url == b.url && a.hi == b.hi && a.prev == b.prev
+            && a.pre == b.pre && a.status == b.status && a.name == b.name && a.tagline == b.tagline
+            && a.iso == b.iso && a.home == b.home && a.src == b.src
+        let newer = a.rel_id > b.rel_id
+        let unseen = s.seen[i] != a.rel_id
+        if !same {
+            changed = true
+            if newer && unseen {
+                s.pulse[i] = PULSE_MS
+                s.reactions = s.reactions.wrapping_add(1u32)
+            }
+            if newer { s.seen[i] = a.rel_id }
+            match p.get_cloned(i) {
+                .Some(x) => { s.projs[i] = move x },
+                .None => (),
+            }
+        }
+    }
+    if changed { s.changes = s.changes.wrapping_add(1u32) }
+    changed
+}
+
+// ── matrices ──────────────────────────────────────────────────────────────────
+
+priv fn rot_y(a: f32) -> [f32; 16] {
+    let c = std.f32.cos(a)
+    let s = std.f32.sin(a)
+    [c, 0.0f32, -s, 0.0f32, 0.0f32, 1.0f32, 0.0f32, 0.0f32,
+     s, 0.0f32, c, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32]
+}
+
+priv fn rot_x(a: f32) -> [f32; 16] {
+    let c = std.f32.cos(a)
+    let s = std.f32.sin(a)
+    [1.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, c, s, 0.0f32,
+     0.0f32, -s, c, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32]
+}
+
+priv fn mul4(a: [f32; 16], b: [f32; 16]) -> [f32; 16] {
+    let out: [f32; 16] = [0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32,
+                          0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32]
+    for col in 0..4u64 {
+        for row in 0..4u64 {
+            let acc = 0.0f32
+            for k in 0..4u64 {
+                acc = acc + a[k * 4u64 + row] * b[col * 4u64 + k]
+            }
+            out[col * 4u64 + row] = acc
+        }
+    }
+    out
+}
+
+priv fn m_trans(x: f32, y: f32, z: f32) -> [f32; 16] {
+    [1.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32, 0.0f32, 0.0f32,
+     0.0f32, 0.0f32, 1.0f32, 0.0f32, x, y, z, 1.0f32]
+}
+
+priv fn m_scale(x: f32, y: f32, z: f32) -> [f32; 16] {
+    [x, 0.0f32, 0.0f32, 0.0f32, 0.0f32, y, 0.0f32, 0.0f32,
+     0.0f32, 0.0f32, z, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32]
+}
+
+/// Handoff camera projection, widened to the lens window the fit rule asks for: the design frame
+/// (W x H) maps with `u` CSS px per design px, centred, bottom edge on the stage bottom.
+///   ndc_x' = sx * ndc_x ;  ndc_y' = sy * ndc_y + (sy - 1),  sx = W*u/w, sy = H*u/h.
+priv fn proj_fit(s: State) -> [f32; 16] {
+    let v = s.variant.to_u64()
+    let o = v * 16u64
+    let sx = engine.data.FRAME_W[v] * s.u / s.w
+    let sy = engine.data.FRAME_H[v] * s.u / s.h
+    let ty = sy - 1.0f32
+    let out: [f32; 16] = [0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32,
+                          0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32]
+    for c in 0..4u64 {
+        out[c * 4u64] = sx * engine.data.VAR_PROJ[o + c * 4u64]
+        out[c * 4u64 + 1u64] = sy * engine.data.VAR_PROJ[o + c * 4u64 + 1u64] + ty * engine.data.VAR_PROJ[o + c * 4u64 + 3u64]
+        out[c * 4u64 + 2u64] = engine.data.VAR_PROJ[o + c * 4u64 + 2u64]
+        out[c * 4u64 + 3u64] = engine.data.VAR_PROJ[o + c * 4u64 + 3u64]
+    }
+    out
+}
+
+priv fn vp_of(s: State) -> [f32; 16] {
+    let v = s.variant.to_u64()
+    let gi = sample_idx(s.p)
+    let off = v * orbitdata.NS + gi
+    let yawmax = orbitdata.YAWMAX[off]
+    let yawmin = orbitdata.YAWMIN[off]
+    let pmax = orbitdata.PITCHMAX[off]
+    let yaw_deg = if s.par_x >= 0.0f32 { s.par_x * yawmax } else { s.par_x * (-yawmin) }
+    let pitch_deg = s.par_y * pmax
+    let yaw = yaw_deg * 0.0174533f32
+    let pitch = pitch_deg * 0.0174533f32
+    mul4(mul4(vp_plain(s), rot_y(yaw)), rot_x(pitch))
+}
+
+priv fn clock_t(s: State) -> f32 {
+    if s.on && !s.armed { 0.0f32 } else if s.on { s.t_ms.to_f32() * 0.001f32 } else { 0.0f32 }
+}
+
+priv fn pulse_env(ms: u32) -> f32 {
+    if ms == 0u32 { return 0.0f32 }
+    let k = ms.to_f32() / PULSE_MS.to_f32()
+    let rise = std.f32.min(1.0f32, (1.0f32 - k) / 0.18f32)
+    let fall = std.f32.min(1.0f32, k / 0.35f32)
+    rise * fall
+}
+
+// ── scroll path playback (handoff orbit.json, session 3): Catmull-Rom on p ──────────────────
+
+priv fn clamp_sample(k: i64) -> u64 {
+    if k < 0i64 { 0u64 } else if k > (orbitdata.NS.to_i64() - 1i64) { orbitdata.NS - 1u64 } else { k.to_u64() }
+}
+
+/// Name / hero text alpha at progress p: textAlpha interpolated between the two nearest samples so a
+/// label follows the fade down to 0 instead of stepping (item 8).
+priv fn alpha_at(s: State, p: f32) -> f32 {
+    let v = s.variant.to_u64()
+    let u = std.f32.max(0.0f32, std.f32.min(8.0f32, p)) * orbitdata.SP.to_f32()
+    let kf = u.to_i64()
+    let f = u - kf.to_f32()
+    let base = v * orbitdata.NS
+    let a0 = orbitdata.ALPHA[base + clamp_sample(kf)]
+    let a1 = orbitdata.ALPHA[base + clamp_sample(kf + 1i64)]
+    a0 + (a1 - a0) * f
+}
+
+/// Sample index for the per-sample arrays (alpha, drag limits) at progress p.
+priv fn sample_idx(p: f32) -> u64 {
+    clamp_sample((p * orbitdata.SP.to_f32() + 0.5f32).to_i64())
+}
+
+/// Nearest stop 0..7 for p (names change project at the half step).
+priv fn stop_idx(p: f32) -> u64 {
+    ((p + 0.5f32).to_i64() % 8i64).to_u64()
+}
+
+/// Arrived project (object index) at the current stop.
+priv fn hero_idx(s: State) -> u64 {
+    let v = s.variant.to_u64()
+    orbitdata.ARRIVAL[v * 8u64 + stop_idx(s.p)].to_u64()
+}
+
+/// Sample playback: x, y, z, scale at p, Catmull-Rom over the 129 samples, ends clamped.
+priv fn orbit_at(s: State, i: u64, p: f32) -> [f32; 4] {
+    let v = s.variant.to_u64()
+    let u = std.f32.max(0.0f32, std.f32.min(8.0f32, p)) * orbitdata.SP.to_f32()
+    let kf = u.to_i64()
+    let t = u - kf.to_f32()
+    let base = (v * 8u64 + i) * orbitdata.NS * 4u64
+    let k0 = clamp_sample(kf - 1i64)
+    let k1 = clamp_sample(kf)
+    let k2 = clamp_sample(kf + 1i64)
+    let k3 = clamp_sample(kf + 2i64)
+    let t2 = t * t
+    let t3 = t2 * t
+    let out: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 1.0f32]
+    for c in 0..4u64 {
+        let s0 = orbitdata.SAMPLES[base + k0 * 4u64 + c]
+        let s1 = orbitdata.SAMPLES[base + k1 * 4u64 + c]
+        let s2 = orbitdata.SAMPLES[base + k2 * 4u64 + c]
+        let s3 = orbitdata.SAMPLES[base + k3 * 4u64 + c]
+        out[c] = 0.5f32 * (2.0f32 * s1 + (-s0 + s2) * t + (2.0f32 * s0 - 5.0f32 * s1 + 4.0f32 * s2 - s3) * t2
+            + (-s0 + 3.0f32 * s1 - 3.0f32 * s2 + s3) * t3)
+    }
+    out
+}
+
+/// World state of object i: path sample + drift (<= driftMax per axis) + selected/released lunge
+/// at a stop only (lunge.offset, scale *= lunge.scale). No rotation.
+priv fn obj_state(s: State, i: u64, t: f32) -> [f32; 4] {
+    let v = s.variant.to_u64()
+    let o = orbit_at(s, i, s.p)
+    let ph = i.to_f32() * 0.9f32
+    let dr = orbitdata.DRIFT[v] * 0.8f32
+    let rx = o[0] + dr * std.f32.sin(t * 0.37f32 + ph)
+    let ry = o[1] + dr * std.f32.sin(t * 0.43f32 + ph * 1.3f32)
+    let rz = o[2] + dr * 0.4f32 * std.f32.sin(t * 0.31f32 + ph * 0.7f32)
+    let sc = o[3]
+    let rp = (s.p + 0.5f32).to_i64().to_f32()
+    let dist = std.f32.abs(s.p - rp)
+    let at_stop = if dist < 0.25f32 { 1.0f32 - dist / 0.25f32 } else { 0.0f32 }
+    let active: f32 = if s.sel == i.to_i64() || s.pulse[i] > 0u32 { 1.0f32 } else { 0.0f32 }
+    let w = at_stop * active
+    let lg = v * 3u64
+    let lsc = 1.0f32 + (orbitdata.LUNGE_SCALE[v] - 1.0f32) * w
+    [rx + orbitdata.LUNGE[lg] * w, ry + orbitdata.LUNGE[lg + 1u64] * w, rz + orbitdata.LUNGE[lg + 2u64] * w, sc * lsc]
+}
+
+priv fn obj_matrix(s: State, i: u64, t: f32) -> [f32; 16] {
+    let c = obj_state(s, i, t)
+    mul4(m_trans(c[0], c[1], c[2]), m_scale(c[3], c[3], c[3]))
+}
+
+/// Project a world point to CSS px inside the engine root (stage area).
+priv fn project_css(s: State, vp: [f32; 16], x: f32, y: f32, z: f32) -> [f32; 2] {
+    let cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12]
+    let cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]
+    let cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
+    let nx = cx / cw
+    let ny = cy / cw
+    [(nx * 0.5f32 + 0.5f32) * s.w, (0.5f32 - ny * 0.5f32) * s.h]
+}
+
+/// Base camera without parallax (used for the hero text block, which stays put when the view turns).
+priv fn vp_plain(s: State) -> [f32; 16] {
+    let v = s.variant.to_u64()
+    let ex = engine.data.VAR_EYE[v * 3u64]
+    let ey = engine.data.VAR_EYE[v * 3u64 + 1u64]
+    let ez = engine.data.VAR_EYE[v * 3u64 + 2u64]
+    mul4(proj_fit(s), m_trans(-ex, -ey, -ez))
+}
+
+/// Label anchor in CSS px: projected object centre + nameOffsetPx[object][stop] (design px -> * u).
+priv fn label_css(s: State, i: u64, t: f32) -> [f32; 2] {
+    let v = s.variant.to_u64()
+    let st = stop_idx(s.p)
+    let hero = orbitdata.ARRIVAL[v * 8u64 + st].to_u64()
+    let c = obj_state(s, i, t)
+    let vp = if hero == i { vp_plain(s) } else { vp_of(s) }
+    let px = project_css(s, vp, c[0], c[1], c[2])
+    let k = ((v * 8u64 + i) * 9u64 + st) * 2u64
+    [px[0] + orbitdata.NAMEOFF[k] * s.u, px[1] + orbitdata.NAMEOFF[k + 1u64] * s.u]
+}
+
+/// Step 0..7 at which object i is the hero (ARRIVAL).
+priv fn hero_stop(v: u64, i: u64) -> u64 {
+    let sp = 0u64
+    for k in 0..engine.data.STEPS {
+        if orbitdata.ARRIVAL[v * 8u64 + k] == i { sp = k }
+    }
+    sp
+}
+
+/// The hero silhouette box at the hero's own stop (progress = its step), without drift, lunge or
+/// pointer tilt: the steady box the text fit uses while the page is at rest (visual-fix-3 point 1).
+priv fn hero_rest_box(s: State, i: u64) -> str {
+    let v = s.variant.to_u64()
+    let sp = hero_stop(v, i)
+    let o = orbit_at(s, i, sp.to_f32())
+    let k = (v * 8u64 + i) * 48u64
+    let sc = o[3]
+    let vp = vp_plain(s)
+    let x0 = 1.0e9f32; let y0 = 1.0e9f32; let x1 = -1.0e9f32; let y1 = -1.0e9f32
+    for ci in 0..16u64 {
+        let lx = engine.data.OBJ_HULL[k + ci * 3u64]
+        let ly = engine.data.OBJ_HULL[k + ci * 3u64 + 1u64]
+        let lz = engine.data.OBJ_HULL[k + ci * 3u64 + 2u64]
+        let p = project_css(s, vp, o[0] + lx * sc, o[1] + ly * sc, o[2] + lz * sc)
+        if p[0] < x0 { x0 = p[0] }
+        if p[0] > x1 { x1 = p[0] }
+        if p[1] < y0 { y0 = p[1] }
+        if p[1] > y1 { y1 = p[1] }
+    }
+    "${x0.to_i64()},${y0.to_i64()},${x1.to_i64()},${y1.to_i64()}"
+}
+
+/// The largest drift of the hero at its own stop on each side, in CSS px (driftMax * 0.8 on x and y;
+/// the 0.4x drift on z shifts the projection by |x|,|y| * dz / depth): the margin fitHero adds to
+/// data-herorest.
+priv fn hero_drift_px(s: State, i: u64) -> f32 {
+    let v = s.variant.to_u64()
+    let sp = hero_stop(v, i)
+    let o = orbit_at(s, i, sp.to_f32())
+    let depth = engine.data.VAR_EYE[v * 3u64 + 2u64] - o[2]
+    if depth < 0.5f32 { return 0.0f32 }
+    let pxw = engine.data.FOCUS_DEPTH * engine.data.VAR_UNITPX[v] / depth * s.u
+    let dr = orbitdata.DRIFT[v] * 0.8f32
+    let lat = std.f32.abs(o[0]) + std.f32.abs(o[1])
+    pxw * (dr + lat * (0.4f32 * dr) / depth)
+}
+
+/// Sharp mesh silhouette of object i (local bounds x scale + position, projected) in CSS px.
+priv fn hero_box(s: State, vp: [f32; 16], t: f32, i: u64) -> str {
+    let v = s.variant.to_u64()
+    let c = obj_state(s, i, t)
+    let k = (v * 8u64 + i) * 48u64
+    let sc = c[3]
+    let x0 = 1.0e9f32; let y0 = 1.0e9f32; let x1 = -1.0e9f32; let y1 = -1.0e9f32
+    for ci in 0..16u64 {
+        let lx = engine.data.OBJ_HULL[k + ci * 3u64]
+        let ly = engine.data.OBJ_HULL[k + ci * 3u64 + 1u64]
+        let lz = engine.data.OBJ_HULL[k + ci * 3u64 + 2u64]
+        let p = project_css(s, vp, c[0] + lx * sc, c[1] + ly * sc, c[2] + lz * sc)
+        if p[0] < x0 { x0 = p[0] }
+        if p[0] > x1 { x1 = p[0] }
+        if p[1] < y0 { y0 = p[1] }
+        if p[1] > y1 { y1 = p[1] }
+    }
+    "${x0.to_i64()},${y0.to_i64()},${x1.to_i64()},${y1.to_i64()}"
+}
+
+/// Sprite footprint of all 8 objects in CSS px ("x0,y0,x1,y1;..."): "x0,y0,x1,y1;..." for hit tests and
+/// the text clearance probe.
+priv fn obj_boxes(s: State, vp: [f32; 16], t: f32) -> str {
+    let v = s.variant.to_u64()
+    let out = ""
+    for i in 0..engine.data.STEPS {
+        let c = obj_state(s, i, t)
+        let k = v * 8u64 + i
+        let off = k * 3u64
+        let half = k * 2u64
+        let sc = c[3]
+        let cx = c[0] + engine.data.SPR_OFF[off] * sc
+        let cy = c[1] + engine.data.SPR_OFF[off + 1u64] * sc
+        let cz = c[2] + engine.data.SPR_OFF[off + 2u64] * sc
+        let hx = engine.data.SPR_HALF[half] * sc
+        let hy = engine.data.SPR_HALF[half + 1u64] * sc
+        let p0 = project_css(s, vp, cx, cy, cz)
+        let pe = project_css(s, vp, cx + hx, cy + hy, cz)
+        let ax = std.f32.abs(pe[0] - p0[0])
+        let ay = std.f32.abs(pe[1] - p0[1])
+        let seg = "${(p0[0] - ax).to_i64()},${(p0[1] - ay).to_i64()},${(p0[0] + ax).to_i64()},${(p0[1] + ay).to_i64()}"
+        if i > 0u64 { out = "${out};" }
+        out = "${out}${seg}"
+    }
+    out
+}
+
+/// Object under a CSS point (root-relative): the sprite footprint (billboard quad) of each object,
+/// nearest to the camera by depth wins; -1 when none (item 9: click / tap an object).
+priv fn hit_object(s: State, t: f32, qx: f32, qy: f32) -> i64 {
+    let vp = vp_of(s)
+    let v = s.variant.to_u64()
+    let best = -1i64
+    let best_z = -1.0e9f32
+    for i in 0..engine.data.STEPS {
+        let c = obj_state(s, i, t)
+        let k = v * 8u64 + i
+        let off = k * 3u64
+        let half = k * 2u64
+        let sc = c[3]
+        let cx = c[0] + engine.data.SPR_OFF[off] * sc
+        let cy = c[1] + engine.data.SPR_OFF[off + 1u64] * sc
+        let cz = c[2] + engine.data.SPR_OFF[off + 2u64] * sc
+        let hx = engine.data.SPR_HALF[half] * sc
+        let hy = engine.data.SPR_HALF[half + 1u64] * sc
+        let p0 = project_css(s, vp, cx, cy, cz)
+        let pe = project_css(s, vp, cx + hx, cy + hy, cz)
+        let ax = std.f32.abs(pe[0] - p0[0]) + 4.0f32
+        let ay = std.f32.abs(pe[1] - p0[1]) + 4.0f32
+        if qx >= p0[0] - ax && qx <= p0[0] + ax && qy >= p0[1] - ay && qy <= p0[1] + ay {
+            if cz > best_z { best_z = cz; best = i.to_i64() }
+        }
+    }
+    best
+}
+
+/// Blur for object i: depth blur, except the arrived project is sharp at its stop.
+priv fn blur_for(s: State, i: u64, z: f32) -> f32 {
+    let v = s.variant.to_u64()
+    let hero = orbitdata.ARRIVAL[v * 8u64 + stop_idx(s.p)].to_u64()
+    let b = blur_of(s, z)
+    if hero == i {
+        let rp = (s.p + 0.5f32).to_i64().to_f32()
+        let at = std.f32.min(1.0f32, std.f32.max(0.0f32, 1.0f32 - std.f32.abs(s.p - rp) / 0.5f32))
+        b * (1.0f32 - at)
+    } else {
+        b
+    }
+}
+
+priv fn blur_of(s: State, z: f32) -> f32 {
+    let v = s.variant.to_u64()
+    let depth = engine.data.VAR_EYE[v * 3u64 + 2u64] - z
+    engine.data.LENS * std.f32.abs(depth - engine.data.FOCUS_DEPTH) / depth * engine.data.VAR_UNITPX[v]
+}
+
+priv fn hero_at(p: f32) -> u64 {
+    let k: u64 = ((p + 0.5f32).to_i64() % 8i64).to_u64()
+    engine.data.RING[k].to_u64()
+}
+
+/// Release line, exactly: "<tag>, released <date>" | "<tag>, pre-release <date>" | "No release yet".
+/// date is "29 December" in the current year, else "29 Dec 2026" (UTC date from the fixture).
+priv fn release_line(p: Proj, cur_year: i64) -> str {
+    // OpenClaw (kind "maintainer", status ongoing): the feed does not follow releases
+    if p.kind == "maintainer" || p.status == "ongoing" { return "Volunteer maintainer" }
+    if p.tag.is_empty() { return "No release yet" }
+    let iso = p.iso.clone()
+    if iso.len() < 10u64 { return "${p.tag}, released" }
+    let month_full: [str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    let month_short: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let mi = (std.num.parse_u64(iso[5u64..7u64]) catch { _ => 1u64 })
+    let idx: u64 = if mi >= 1u64 && mi <= 12u64 { mi - 1u64 } else { 0u64 }
+    let day = std.num.parse_u64(iso[8u64..10u64]) catch { _ => 0u64 }
+    let yr = std.num.parse_i64(iso[0u64..4u64]) catch { _ => 0i64 }
+    let date = if yr == cur_year { "${day} ${month_full[idx]}" } else { "${day} ${month_short[idx]} ${yr}" }
+    if p.pre { "${p.tag}, pre-release ${date}" } else { "${p.tag}, released ${date}" }
+}
+
+// ── shaders ───────────────────────────────────────────────────────────────────
+
+priv fn vs_mesh() -> str {
+    "#version 300 es\nlayout(location=0) in vec3 a_pos;\nlayout(location=1) in vec2 a_uv;\nuniform mat4 u_view;\nuniform mat4 u_model;\nout vec2 v_uv;\nvoid main() {\n  v_uv = a_uv;\n  gl_Position = u_view * u_model * vec4(a_pos, 1.0);\n}"
+}
+
+/// u_pmode: 0 normal (texture rgb, alpha u_a) | 1 portrait core (discard a <= 0.5, opaque, writes depth)
+/// | 2 portrait feather (discard a > 0.5, blended, no depth write)
+priv fn fs_mesh() -> str {
+    "#version 300 es\nprecision highp float;\nin vec2 v_uv;\nuniform sampler2D u_tex;\nuniform float u_texed;\nuniform vec3 u_color;\nuniform float u_a;\nuniform float u_pmode;\nout vec4 o;\nvoid main() {\n  vec4 t = texture(u_tex, v_uv);\n  if (u_pmode > 0.5 && u_pmode < 1.5 && t.a <= 0.5) discard;\n  if (u_pmode > 1.5 && t.a > 0.5) discard;\n  vec3 c = u_texed > 0.5 ? t.rgb : u_color;\n  o = vec4(c, (u_texed > 0.5 ? t.a : 1.0) * u_a);\n}"
+}
+
+// ── GPU ───────────────────────────────────────────────────────────────────────
+
+/// Buffers: meshes 10 + (v*8 + m) vertex / 30 + (v*8 + m) index; quad 60/61; portrait slot 70/71;
+/// textures 100 + global texture index (mesh textures then sprites per variant); portrait tex 140.
+priv fn init_gpu(bin: [u8], variant: u8) -> Vec<u8> {
+    let v: u64 = if variant == 1u8 { 1u64 } else { 0u64 }
+    let g = web.GpuBuf.new()
+    g.resize(engine.data.FRAME_W[v], engine.data.FRAME_H[v], 1.0f32)
+    g.create_program(1u32, vs_mesh(), fs_mesh())
+    for m in 0..engine.data.MESH_PER_V {
+        let mi = v * engine.data.MESH_PER_V + m
+        let vo = engine.data.MESH_VO[mi].to_u64()
+        let vn = engine.data.MESH_VN[mi].to_u64()
+        let io = engine.data.MESH_IO[mi].to_u64()
+        let ic = engine.data.MESH_IN[mi].to_u64()
+        let iw = engine.data.MESH_IW[mi].to_u64()
+        g.create_buffer(10u32 + mi.to_u32(), bin[vo..vo + vn * 20u64], false)
+        if iw == 4u64 {
+            g.create_index_buffer(30u32 + mi.to_u32(), bin[io..io + ic * 4u64], false)
+        } else {
+            g.create_index_buffer(30u32 + mi.to_u32(), bin[io..io + ic * 2u64], false)
+        }
+    }
+    let qverts: [f32; 20] = [-0.5f32, 0.5f32, 0.0f32, 0.0f32, 0.0f32,
+                             0.5f32, 0.5f32, 0.0f32, 1.0f32, 0.0f32,
+                             0.5f32, -0.5f32, 0.0f32, 1.0f32, 1.0f32,
+                             -0.5f32, -0.5f32, 0.0f32, 0.0f32, 1.0f32]
+    let qb = std.bytes.Bytes.with_capacity(80u64)
+    for i in 0..20u64 { qb.push_u32_le(std.f32.to_bits(qverts[i])) }
+    g.create_buffer(60u32, std.bytes.Bytes.into_vec(move qb), false)
+    let qidx: [u16; 6] = [0u16, 3u16, 2u16, 0u16, 2u16, 1u16]
+    let qi = std.bytes.Bytes.with_capacity(12u64)
+    for i in 0..6u64 { qi.push_u16_le(qidx[i]) }
+    g.create_index_buffer(61u32, std.bytes.Bytes.into_vec(move qi), false)
+    g.to_vec()
+}
+
+/// WebP/PNG bytes -> texture 100+gi (the browser decodes: no premultiply, no flip, mipmaps on).
+priv fn tex_gpu(gi: u32, bytes: [u8]) -> Vec<u8> {
+    let g = web.GpuBuf.new()
+    g.resize(engine.data.FRAME_W[0u64], engine.data.FRAME_H[0u64], 1.0f32)
+    g.create_texture_image(100u32 + gi, bytes, false)
+    g.to_vec()
+}
+
+priv fn draw_parts(mut g: web.GpuBuf, vp: [f32; 16], vb: u32, ib: u32, part_off: u32, part_n: u32, mat_off: u32, place: [f32; 16], alpha: f32, only_mode: i64, tex_base: u32) {
+    g.use_program(1u32)
+    g.uniform_mat4("u_view", vp)
+    g.uniform_mat4("u_model", place)
+    g.uniform_1f("u_a", alpha)
+    g.uniform_1f("u_pmode", 0.0f32)
+    g.bind_attrib(vb, 0u32, 3u32, 20u32, 0u32)
+    g.bind_attrib(vb, 1u32, 2u32, 20u32, 12u32)
+    for i in 0..part_n.to_u64() {
+        let k = (part_off.to_u64() + i) * 5u64
+        let mode = engine.data.PARTS[k + 4u64]
+        if only_mode >= 0i64 && mode.to_i64() != only_mode { continue }
+        let start = engine.data.PARTS[k]
+        let count = engine.data.PARTS[k + 1u64]
+        let tex = engine.data.PARTS[k + 3u64]
+        g.uniform_1f("u_texed", if tex > 0u32 { 1.0f32 } else { 0.0f32 })
+        if tex > 0u32 {
+            g.bind_texture(0u32, tex_base + 100u32 + (tex - 1u32), "u_tex")
+        } else {
+            let mi = (mat_off.to_u64() + engine.data.PARTS[k + 2u64].to_u64()) * 6u64
+            g.uniform_3f("u_color", engine.data.MATS[mi], engine.data.MATS[mi + 1u64], engine.data.MATS[mi + 2u64])
+        }
+        g.draw_elements(web.GPU_TRIANGLES, ib, count, false, start * 2u32)
+    }
+}
+
+/// Portrait slot (one mesh, one RGBA texture): pmode 1 core writes depth where alpha > 0.5; pmode 2
+/// draws the alpha feather band (blended, no depth write).
+priv fn draw_portrait(mut g: web.GpuBuf, vp: [f32; 16], s: State, pmode: f32) {
+    if s.port_mask != 3u32 { return }
+    g.use_program(1u32)
+    g.uniform_mat4("u_view", vp)
+    g.uniform_mat4("u_model", m_trans(0.0f32, 0.0f32, 0.0f32))
+    g.uniform_1f("u_a", 1.0f32)
+    g.uniform_1f("u_texed", 1.0f32)
+    g.uniform_1f("u_pmode", pmode)
+    g.bind_texture(0u32, 140u32, "u_tex")
+    g.bind_attrib(70u32, 0u32, 3u32, 20u32, 0u32)
+    g.bind_attrib(70u32, 1u32, 2u32, 20u32, 12u32)
+    g.draw_elements(web.GPU_TRIANGLES, 71u32, s.port_idx, s.port_iw == 4u32, 0u32)
+}
+
+priv fn draw_sprite(mut g: web.GpuBuf, s: State, vp: [f32; 16], i: u64, c: [f32; 4], alpha: f32) {
+    let v = s.variant.to_u64()
+    let k = v * 8u64 + i
+    let off = k * 3u64
+    let half = k * 2u64
+    let sc = c[3]
+    let cx = c[0] + engine.data.SPR_OFF[off] * sc
+    let cy = c[1] + engine.data.SPR_OFF[off + 1u64] * sc
+    let cz = c[2] + engine.data.SPR_OFF[off + 2u64] * sc
+    let hx = engine.data.SPR_HALF[half] * sc
+    let hy = engine.data.SPR_HALF[half + 1u64] * sc
+    let place = mul4(m_trans(cx, cy, cz), m_scale(hx * 2.0f32, hy * 2.0f32, 1.0f32))
+    let tex = engine.data.SPR_TEX[k]
+    g.use_program(1u32)
+    g.uniform_mat4("u_view", vp)
+    g.uniform_mat4("u_model", place)
+    g.uniform_1f("u_a", alpha)
+    g.uniform_1f("u_texed", 1.0f32)
+    g.uniform_1f("u_pmode", 0.0f32)
+    g.bind_texture(0u32, 100u32 + tex, "u_tex")
+    g.bind_attrib(60u32, 0u32, 3u32, 20u32, 0u32)
+    g.bind_attrib(60u32, 1u32, 2u32, 20u32, 12u32)
+    g.draw_elements(web.GPU_TRIANGLES, 61u32, 6u32, false, 0u32)
+}
+
+pub fn build_frame(s: State) -> Vec<u8> {
+    let v = s.variant.to_u64()
+    let g = web.GpuBuf.new()
+    g.resize(s.w, s.h, s.dpr)
+    let w = (s.w * s.dpr + 0.5f32).to_u32()
+    let h = (s.h * s.dpr + 0.5f32).to_u32()
+    let vp = vp_of(s)
+    let t = clock_t(s)
+    let tex_base = engine.data.TEX_OFF[v]
+    let part_base = v * 8u64
+    // objects behind the portrait plane are drawn first, in front of it after; within a group far -> near
+    let pz: f32 = -0.50f32
+    let order: [u64; 8] = [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64, 7u64]
+    let zs: [f32; 8] = [0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32]
+    for i in 0..8u64 {
+        let c = obj_state(s, i, t)
+        zs[i] = c[2]
+    }
+    for a in 1..8u64 {
+        let k = a
+        while k > 0u64 && zs[k] < zs[k - 1u64] {
+            let td = zs[k]
+            zs[k] = zs[k - 1u64]
+            zs[k - 1u64] = td
+            let to = order[k]
+            order[k] = order[k - 1u64]
+            order[k - 1u64] = to
+            k = k - 1u64
+        }
+    }
+    g.bind_fbo(0u32)
+    g.viewport(0u32, 0u32, w, h)
+    g.set_blend(web.GPU_BLEND_ALPHA)
+    g.depth_test(true)
+    g.depth_mask(true)
+    g.clear_color(0.0f32, 0.0f32, 0.0f32, 0.0f32)
+    g.clear_depth(1.0f32)
+
+    // group 1: objects behind the portrait (mesh solid, depth on; sprite fades on top, depth off)
+    for oi in 0..8u64 {
+        let i = order[oi]
+        if zs[oi] < pz {
+            emit_obj(mut g, s, vp, i, t, tex_base, part_base)
+            restore_depth(mut g)
+        }
+    }
+    // portrait: core (alpha > .5, opaque, writes depth) then feather band (alpha <= .5, blended)
+    g.depth_test(true)
+    g.depth_mask(true)
+    g.set_blend(web.GPU_BLEND_ALPHA)
+    draw_portrait(mut g, vp, s, 1.0f32)
+    g.depth_mask(false)
+    draw_portrait(mut g, vp, s, 2.0f32)
+    g.depth_mask(true)
+    // group 2: objects in front of the portrait plane
+    for oi in 0..8u64 {
+        let i = order[oi]
+        if zs[oi] >= pz {
+            emit_obj(mut g, s, vp, i, t, tex_base, part_base)
+            restore_depth(mut g)
+        }
+    }
+    g.set_blend(web.GPU_BLEND_NONE)
+    g.depth_test(true)
+    g.depth_mask(true)
+    g.to_vec()
+}
+
+priv fn restore_depth(mut g: web.GpuBuf) {
+    g.depth_test(true)
+    g.depth_mask(true)
+    g.set_blend(web.GPU_BLEND_ALPHA)
+}
+
+/// One object: mesh always solid (alpha 1, depth written), glass parts with depth test on, then the
+/// sprite (straight alpha) faded on top with depth test off, so nothing is ever see-through.
+priv fn emit_obj(mut g: web.GpuBuf, s: State, vp: [f32; 16], i: u64, t: f32, tex_base: u32, part_base: u64) {
+    let c = obj_state(s, i, t)
+    let blur = blur_for(s, i, c[2])
+    let sw = std.f32.min(1.0f32, std.f32.max(0.0f32, (blur - SHARP_MAX) / (SPRITE_MIN - SHARP_MAX)))
+    let m = part_base + engine.data.OBJ_MESH[i].to_u64()
+    // sprite fully on (soft object at a stop) -> draw only the sprite: never a sharp mesh rim under it
+    if sw < 0.985f32 {
+        g.depth_test(true)
+        g.depth_mask(true)
+        g.set_blend(web.GPU_BLEND_ALPHA)
+        draw_parts(mut g, vp, 10u32 + m.to_u32(), 30u32 + m.to_u32(), engine.data.PART_OFF[m], engine.data.PART_N[m], engine.data.MAT_OFF[m], obj_matrix(s, i, t), 1.0f32, 0i64, tex_base)
+        // glass (alpha mode 1): depth test on, no depth write
+        g.depth_mask(false)
+        draw_parts(mut g, vp, 10u32 + m.to_u32(), 30u32 + m.to_u32(), engine.data.PART_OFF[m], engine.data.PART_N[m], engine.data.MAT_OFF[m], obj_matrix(s, i, t), 1.0f32, 1i64, tex_base)
+    }
+    if sw > 0.02f32 {
+        g.depth_test(false)
+        g.set_blend(web.GPU_BLEND_ALPHA)
+        draw_sprite(mut g, s, vp, i, c, sw)
+    }
+}
+
+priv fn canvas_sel(s: State) -> str {
+    if s.variant == 1u8 { ".space-canvas-t" } else { ".space-canvas-w" }
+}
+
+priv fn portrait_json_url(s: State) -> str {
+    if s.variant == 1u8 { "/space/portrait-tall.json" } else { "/space/portrait-wide.json" }
+}
+
+priv fn bin_url(s: State) -> str {
+    if s.variant == 1u8 { "/space/mesh-tall.bin" } else { "/space/mesh-wide.bin" }
+}
+
+priv fn tex_url(s: State, ti: u64) -> str {
+    let gi = engine.data.TEX_OFF[s.variant.to_u64()].to_u64() + ti
+    "/space/${engine.data.TEX_FILE[gi]}"
+}
+
+// ── bus parsing ───────────────────────────────────────────────────────────────
+
+priv fn parse_u64_opt(raw: str) -> Option<u64> {
+    .Some(std.num.parse_u64(raw) catch { _ => return .None })
+}
+
+/// Split "k<digits>" pieces; returns None when the piece does not start with the key.
+priv fn field_u64(piece: str, key: u8) -> Option<u64> {
+    if piece.len() < 2u64 { return .None }
+    let b = std.bytes.of_str(piece.clone())
+    if b[0u64] != key { return .None }
+    parse_u64_opt(piece[1u64..piece.len()])
+}
+
+priv fn apply_bus(mut s: State, raw: str) -> bool {
+    // header before the first '\n'; optional JSON after it
+    let nl = 0u64
+    let has_nl = false
+    let b = std.bytes.of_str(raw.clone())
+    for k in 0..b.len() {
+        if b[k] == 10u8 { nl = k; has_nl = true; break }
+    }
+    let header = if has_nl { raw[0u64..nl].clone() } else { raw.clone() }
+    // pieces separated by ';' first: the seen-release ids must be in before the data is applied
+    let mut_start = 0u64
+    let mut_i = 0u64
+    while mut_i <= header.len() {
+        let at_end = mut_i == header.len()
+        let is_sep = !at_end && std.bytes.of_str(header.clone())[mut_i] == 59u8
+        if at_end || is_sep {
+            let piece = header[mut_start..mut_i]
+            match field_u64(piece, 118u8) {   // 'v'
+                .Some(x) => {
+                    let nv: u8 = if x == 1u64 { 1u8 } else { 0u8 }
+                    if nv != s.variant {
+                        s.variant = nv
+                        s.stage = 0u8
+                        s.tex_mask = 0u32
+                        s.retry = 0u32
+                    }
+                },
+                .None => (),
+            }
+            match field_u64(piece, 112u8) {   // 'p'
+                .Some(x) => { s.p_t = std.f32.min(8.0f32, std.f32.max(0.0f32, x.to_f32() * 0.001f32)) },
+                .None => (),
+            }
+            match field_u64(piece, 109u8) {   // 'm'
+                .Some(x) => {
+                    // visibility pauses animation and polling, never the initial load
+                    s.on = s.allow && (x == 1u64 || !s.loaded)
+                    s.armed = true
+                },
+                .None => (),
+            }
+            match field_u64(piece, 119u8) {   // 'w'
+                .Some(x) => { s.w = std.f32.max(16.0f32, x.to_f32()) },
+                .None => (),
+            }
+            match field_u64(piece, 104u8) {   // 'h'
+                .Some(x) => { s.h = std.f32.max(16.0f32, x.to_f32()) },
+                .None => (),
+            }
+            match field_u64(piece, 100u8) {   // 'd' dpr*100
+                .Some(x) => { s.dpr = x.to_f32() / 100.0f32 },
+                .None => (),
+            }
+            match field_u64(piece, 120u8) {   // 'x' canvas origin left in the viewport (pointer hit tests)
+                .Some(x) => { s.ox = x.to_f32() },
+                .None => (),
+            }
+            match field_u64(piece, 122u8) {   // 'z' canvas origin top
+                .Some(x) => { s.oy = x.to_f32() },
+                .None => (),
+            }
+            match field_u64(piece, 117u8) {   // 'u' u*10000
+                .Some(x) => { s.u = x.to_f32() / 10000.0f32 },
+                .None => (),
+            }
+            match field_u64(piece, 121u8) {   // 'y' current year
+                .Some(x) => { s.year = x.to_i64() },
+                .None => (),
+            }
+            match field_u64(piece, 107u8) {   // 'k' poll interval in ticks
+                .Some(x) => { s.poll_k = if x < 15u64 { 15u32 } else { x.to_u32() } },
+                .None => (),
+            }
+            if piece.len() > 2u64 && std.bytes.of_str(piece.clone())[0u64] == 115u8 {   // 's' seen ids "id0,id1,..."
+                let rest = piece[1u64..piece.len()]
+                let mut_k = 0u64
+                let mut_f = 0u64
+                let mut_pi = 0u64
+                while mut_k <= rest.len() && mut_pi < s.seen.len() {
+                    let e = mut_k == rest.len()
+                    let sep = !e && std.bytes.of_str(rest.clone())[mut_k] == 44u8
+                    if e || sep {
+                        let v = std.num.parse_i64(rest[mut_f..mut_k]) catch { _ => 0i64 }
+                        if s.seen[mut_pi] == 0i64 { s.seen[mut_pi] = v }
+                        mut_pi = mut_pi + 1u64
+                        mut_f = mut_k + 1u64
+                    }
+                    mut_k = mut_k + 1u64
+                }
+            }
+            mut_start = mut_i + 1u64
+        }
+        mut_i = mut_i + 1u64
+    }
+    // data JSON after the first '\n' (applied after the header so seen ids are current)
+    if has_nl && nl + 1u64 < raw.len() {
+        let js = raw[nl + 1u64..raw.len()]
+        if parse_showcase(js) is .Some(p) {
+            if !s.init { load_first(mut s, p) } else { let _ = apply_props(mut s, p) }
+        }
+    }
+    true
+}
+
+// ── lifecycle ─────────────────────────────────────────────────────────────────
+
+priv fn mount(mut s: State, env: web.Env, mut cmds: web.Cmds<Msg>) {
+    s.allow = match env.motion {
+        .Full => true,
+        .Reduced => false,
+        .Instant => false,
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    match msg {
+        .Bus(raw) => {
+            let _ = apply_bus(mut s, raw)
+        },
+        .Tick => {
+            if !s.on || !s.armed { return }
+            s.t_ms = s.t_ms.wrapping_add(TICK_MS)
+            if s.t_ms > 3_600_000u32 { s.t_ms = 0u32 }
+            // asset state machine: mesh pack -> textures -> portrait slot -> ready
+            if s.stage == 0u8 {
+                s.fetch_var = s.variant
+                cmds.fetch("bin", bin_url(s))
+                s.stage = 1u8
+                s.retry = 0u32
+            } else if s.stage == 1u8 {
+                s.retry = s.retry.wrapping_add(1u32)
+                if s.retry % 40u32 == 0u32 { cmds.fetch("bin", "${bin_url(s)}?r=${s.retry}") }
+            } else if s.stage == 2u8 {
+                s.retry = s.retry.wrapping_add(1u32)
+                if s.retry % 60u32 == 0u32 {
+                    for ti in 0..engine.data.TEX_COUNT[0u64].to_u64() {
+                        if ((s.tex_mask >> ti.to_u32()) & 1u32) == 0u32 {
+                            cmds.fetch("tex${ti}", "${tex_url(s, ti)}?r=${s.retry}")
+                        }
+                    }
+                }
+            }
+            if s.port_wait > 0u32 { s.port_wait = s.port_wait - 1u32 }
+            if s.port_stage == 0u8 && s.stage >= 2u8 && s.port_wait == 0u32 && s.fail == 0u8 {
+                cmds.fetch("pjson", portrait_json_url(s))
+                s.port_stage = 1u8
+            } else if s.port_stage == 1u8 {
+                s.retry = s.retry.wrapping_add(1u32)
+                if s.retry % 80u32 == 0u32 { cmds.fetch("pjson", "${portrait_json_url(s)}?r=${s.retry}") }
+            }
+            // scroll ease, parallax springs, pulses
+            s.p += (s.p_t - s.p) * 0.16f32
+            s.par_x += (s.par_tx - s.par_x) * 0.16f32
+            s.par_y += (s.par_ty - s.par_y) * 0.16f32
+            for i in 0..engine.data.STEPS {
+                if s.pulse[i] > TICK_MS { s.pulse[i] -= TICK_MS } else { s.pulse[i] = 0u32 }
+            }
+            s.poll_ticks = s.poll_ticks.wrapping_add(1u32)
+            if s.poll_ticks >= s.poll_k {
+                s.poll_ticks = 0u32
+                s.polls = s.polls.wrapping_add(1u32)
+                let url = "/api/showcase?p=${s.polls}"
+                cmds.fetch("poll", url)
+            }
+            if s.stage == 3u8 && s.port_mask == 3u32 {
+                cmds.gpu(canvas_sel(s), build_frame(s))
+                s.frames = s.frames.wrapping_add(1u32)
+            }
+            // returning visitor: one reaction, once the first frame is on screen (item 12)
+            if s.react_mask != 0u32 && s.frames >= 1u32 {
+                for i in 0..engine.data.STEPS {
+                    if ((s.react_mask >> i.to_u32()) & 1u32) != 0u32 {
+                        s.pulse[i] = PULSE_MS
+                        s.reactions = s.reactions.wrapping_add(1u32)
+                        s.seen[i] = s.projs[i].rel_id
+                    }
+                }
+                s.react_mask = 0u32
+            }
+        },
+        .Bin(body) => {
+            if s.stage == 1u8 && s.fetch_var == s.variant {
+                if body.len() < 1024u64 { s.retry = 0u32; return }
+                cmds.gpu(canvas_sel(s), init_gpu(body.view_of(), s.variant))
+                s.stage = 2u8
+                s.tex_mask = 0u32
+                s.port_mask = 0u32
+                s.port_stage = 0u8
+                s.port_fails = 0u32
+                s.port_wait = 0u32
+                s.fail = 0u8
+                s.retry = 0u32
+                for ti in 0..engine.data.TEX_COUNT[0u64].to_u64() {
+                    cmds.fetch("tex${ti}", tex_url(s, ti))
+                }
+            }
+        },
+        .BinFail => {
+            if s.stage == 1u8 {
+                s.retry = s.retry.wrapping_add(1u32)
+                if s.retry % 20u32 == 0u32 { cmds.fetch("bin", "${bin_url(s)}?r=${s.retry}") }
+            }
+        },
+        .Tex(ti, body) => {
+            if s.stage == 2u8 {
+                let bit = 1u32 << ti
+                if (s.tex_mask & bit) == 0u32 {
+                    s.tex_mask = s.tex_mask | bit
+                    let gi = engine.data.TEX_OFF[s.variant.to_u64()].to_u64() + ti.to_u64()
+                    cmds.gpu(canvas_sel(s), tex_gpu(gi.to_u32(), body.view_of()))
+                    let want: u32 = (1u32 << engine.data.TEX_COUNT[0u64]) - 1u32
+                    if s.tex_mask == want {
+                        s.stage = 3u8
+                        s.retry = 0u32
+                        if s.port_mask == 3u32 {
+                            s.loaded = true
+                            cmds.gpu(canvas_sel(s), build_frame(s))
+                            s.frames = s.frames.wrapping_add(1u32)
+                        }
+                    }
+                }
+            }
+        },
+        .TexFail(ti) => {
+            if s.stage == 2u8 { s.retry = s.retry.wrapping_add(1u32) }
+        },
+        .PortJson(raw) => {
+            if s.port_stage == 1u8 {
+                match parse_portrait(raw) {
+                    .Some(pj) => {
+                        s.port_verts = pj.verts
+                        s.port_idx = pj.idx
+                        s.port_iw = pj.iw
+                        s.port_vb = pj.vb
+                        s.port_ib = pj.ib
+                        s.port_w = pj.tw
+                        s.port_h = pj.th
+                        s.port_stage = 2u8
+                        cmds.fetch("pbin", "/space/portrait.bin")
+                        cmds.fetch("ptex", "/space/${pj.tfile}")
+                    },
+                    .None => { s.port_fails = s.port_fails.wrapping_add(1u32); if s.port_fails >= 3u32 { s.fail = 1u8 } else { s.port_stage = 0u8; s.port_wait = 20u32 } },
+                }
+            }
+        },
+        .PortJsonFail => {
+            if s.port_stage == 1u8 {
+                s.port_fails = s.port_fails.wrapping_add(1u32)
+                if s.port_fails >= 3u32 { s.fail = 1u8 } else { s.port_stage = 0u8; s.port_wait = 20u32 }
+            }
+        },
+        .PortBin(body) => {
+            if s.port_stage == 2u8 && (s.port_mask & 1u32) == 0u32 {
+                let need = s.port_vb.to_u64() + s.port_verts.to_u64() * 20u64
+                if body.len() >= need {
+                    let g = web.GpuBuf.new()
+                    g.create_buffer(70u32, body[s.port_vb.to_u64()..need], false)
+                    let io = s.port_ib.to_u64()
+                    if s.port_iw == 4u32 {
+                        g.create_index_buffer(71u32, body[io..io + s.port_idx.to_u64() * 4u64], false)
+                    } else {
+                        g.create_index_buffer(71u32, body[io..io + s.port_idx.to_u64() * 2u64], false)
+                    }
+                    cmds.gpu(canvas_sel(s), g.to_vec())
+                    s.port_mask = s.port_mask | 1u32
+                    s.port_stage = 3u8
+                    if (s.port_mask & 2u32) != 0u32 { s.port_stage = 4u8 }
+                    if s.stage == 3u8 && s.port_mask == 3u32 { s.loaded = true }
+                }
+                if s.stage == 3u8 && s.port_mask == 3u32 {
+                    cmds.gpu(canvas_sel(s), build_frame(s))
+                    s.frames = s.frames.wrapping_add(1u32)
+                }
+            }
+        },
+        .PortBinFail => {
+            if s.port_stage == 2u8 && (s.port_mask & 1u32) == 0u32 {
+                s.port_fails = s.port_fails.wrapping_add(1u32)
+                if s.port_fails >= 3u32 { s.fail = 1u8 } else { s.port_stage = 0u8; s.port_mask = 0u32; s.port_wait = 20u32 }
+            }
+        },
+        .PortTex(body) => {
+            // the texture reply may arrive before the bin reply: accept it whenever the JSON is in
+            if s.port_w > 0u32 && (s.port_mask & 2u32) == 0u32 && body.len() > 0u64 {
+                let g = web.GpuBuf.new()
+                g.create_texture_image(140u32, body.view_of(), false)
+                cmds.gpu(canvas_sel(s), g.to_vec())
+                s.port_mask = s.port_mask | 2u32
+                if (s.port_mask & 1u32) != 0u32 { s.port_stage = 4u8 }
+                if s.stage == 3u8 && s.port_mask == 3u32 { s.loaded = true }
+            }
+        },
+        .PortTexFail => {
+            if s.port_w > 0u32 && (s.port_mask & 2u32) == 0u32 {
+                s.port_fails = s.port_fails.wrapping_add(1u32)
+                if s.port_fails >= 3u32 { s.fail = 1u8 } else { s.port_stage = 0u8; s.port_mask = 0u32; s.port_wait = 20u32 }
+            }
+        },
+        .Select(i) => {
+            if i >= 0i64 && i < 8i64 { s.sel = i }
+        },
+        .Close => {
+            if s.sel >= 0i64 { s.sel = -1i64 }
+        },
+        .ParDown(x, y) => {
+            // a press on the canvas is a tap candidate until it moves 6 px (item 9)
+            s.tap_x = x - s.ox
+            s.tap_y = y - s.oy
+            s.tap_ok = true
+            if s.on && s.armed {
+                s.drag = true
+                s.drag_x = x
+                s.drag_y = y
+            }
+        },
+        .ParMove(x, y) => {
+            if s.tap_ok {
+                let dx = (x - s.ox) - s.tap_x
+                let dy = (y - s.oy) - s.tap_y
+                if dx > 6.0f32 || dx < -6.0f32 || dy > 6.0f32 || dy < -6.0f32 { s.tap_ok = false }
+            }
+            if s.on && s.drag {
+                let rx = s.w * 0.14f32
+                let ry = s.h * 0.14f32
+                let nx = (x - s.drag_x) / rx
+                let ny = (y - s.drag_y) / ry
+                s.par_tx = std.f32.min(1.0f32, std.f32.max(-1.0f32, nx))
+                s.par_ty = std.f32.min(1.0f32, std.f32.max(-1.0f32, -ny))
+            }
+        },
+        .ParUp => {
+            if s.tap_ok {
+                let hit = hit_object(s, clock_t(s), s.tap_x, s.tap_y)
+                if hit >= 0i64 { s.sel = hit }
+            }
+            s.tap_ok = false
+            s.drag = false
+            s.par_tx = 0.0f32
+            s.par_ty = 0.0f32
+        },
+        .ParCancel => {
+            // touch scrolling takes the gesture over: never a selection
+            s.tap_ok = false
+            s.drag = false
+            s.par_tx = 0.0f32
+            s.par_ty = 0.0f32
+        },
+        .Polled(res) => {
+            match res {
+                .Ok(body) => {
+                    if parse_showcase(body) is .Some(p) {
+                        let was = s.init
+                        if !was { load_first(mut s, p) } else { let _ = apply_props(mut s, p) }
+                        if s.stage == 3u8 && s.port_mask == 3u32 {
+                            cmds.gpu(canvas_sel(s), build_frame(s))
+                            s.frames = s.frames.wrapping_add(1u32)
+                        }
+                    }
+                },
+                .Err(_) => (),
+            }
+        },
+    }
+}
+
+@derive(std.Json)
+priv struct PortJson {
+    vertexCount: u64 = 0u64
+    indexCount: u64 = 0u64
+    vertexOffset: u64 = 0u64
+    indexOffset: u64 = 0u64
+    indexWidth: u64 = 2u64
+    texture: PortTexMeta = PortTexMeta {}
+}
+
+@derive(std.Json)
+priv struct PortTexMeta {
+    file: str = "portrait.raw"
+    width: u64 = 256u64
+    height: u64 = 256u64
+}
+
+@derive(Default)
+priv struct PortInfo {
+    verts: u32 = 0u32
+    idx: u32 = 0u32
+    iw: u32 = 2u32
+    vb: u32 = 0u32
+    ib: u32 = 0u32
+    tw: u32 = 0u32
+    th: u32 = 0u32
+    tfile: str = "portrait.raw"
+}
+
+priv fn parse_portrait(raw: str) -> Option<PortInfo> {
+    let .Ok(pj) = try { std.json.decode<PortJson>(raw)? } else { return .None }
+    if pj.vertexCount == 0u64 || pj.indexCount == 0u64 { return .None }
+    .Some(PortInfo {
+        verts: pj.vertexCount.to_u32(), idx: pj.indexCount.to_u32(), iw: if pj.indexWidth == 4u64 { 4u32 } else { 2u32 },
+        vb: pj.vertexOffset.to_u32(), ib: pj.indexOffset.to_u32(),
+        tw: pj.texture.width.to_u32(), th: pj.texture.height.to_u32(), tfile: pj.texture.file.clone(),
+    })
+}
+
+// ── view ──────────────────────────────────────────────────────────────────────
+
+/// Fixed-point CSS number with 2 decimals (label positions, widths) or 3 decimals (opacity).
+priv fn fixed(v: f32, digits: i64) -> str {
+    let mul: f32 = if digits == 2i64 { 100.0f32 } else { 1000.0f32 }
+    let un: i64 = if digits == 2i64 { 100i64 } else { 1000i64 }
+    let neg = v < 0.0f32
+    let a = if neg { 0.0f32 - v } else { v }
+    let t = (a * mul + 0.5f32).to_i64()
+    let whole = t / un
+    let frac = t - whole * un
+    let body = if digits == 2i64 {
+        if frac < 10i64 { "${whole}.0${frac}" } else { "${whole}.${frac}" }
+    } else {
+        if frac < 10i64 { "${whole}.00${frac}" } else if frac < 100i64 { "${whole}.0${frac}" } else { "${whole}.${frac}" }
+    }
+    if neg { "-${body}" } else { body }
+}
+
+priv fn pct(v: f32) -> str {
+    let t10 = (v * 10.0f32 + 0.5f32).to_i64()
+    let whole = t10 / 10i64
+    let frac = t10 % 10i64
+    if frac < 0i64 { "${whole}.${0i64 - frac}" } else { "${whole}.${frac}" }
+}
+
+priv fn pointer_events(mut v: web.View<Msg>) {
+    v.on(web.POINTER_DOWN) { ev => .Some(.ParDown(ev.x, ev.y)) }
+    v.on(web.POINTER_MOVE) { ev => .Some(.ParMove(ev.x, ev.y)) }
+    v.on(web.POINTER_UP) { ev => .Some(.ParUp) }
+    v.on(web.POINTER_CANCEL) { ev => .Some(.ParUp) }
+}
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    if s.on && s.armed {
+        v.after("tick${s.t_ms}", std.time.millis(15), .Tick)
+    }
+    v.on_fetch("bin", { move res =>
+        match res {
+            .Ok(reply) => .Bin(reply.body),
+            .Err(_) => .BinFail,
+        }
+    })
+    for ti in 0..engine.data.TEX_COUNT[0u64].to_u64() {
+        let tiu = ti.to_u32()
+        v.on_fetch("tex${ti}", { move res =>
+            match res {
+                .Ok(reply) => .Tex(tiu, reply.body),
+                .Err(_) => .TexFail(tiu),
+            }
+        })
+    }
+    v.on_fetch("pjson", { move res =>
+        match res {
+            .Ok(reply) => .PortJson(std.text.from_utf8_lossy(reply.body)),
+            .Err(_) => .PortJsonFail,
+        }
+    })
+    v.on_fetch("pbin", { move res =>
+        match res {
+            .Ok(reply) => .PortBin(reply.body),
+            .Err(_) => .PortBinFail,
+        }
+    })
+    v.on_fetch("ptex", { move res =>
+        match res {
+            .Ok(reply) => .PortTex(reply.body),
+            .Err(_) => .PortTexFail,
+        }
+    })
+    v.on_fetch("poll", { move res =>
+        match res {
+            .Ok(reply) => .Polled(.Ok(std.text.from_utf8_lossy(reply.body))),
+            .Err(_) => .Polled(.Err("fetch failed")),
+        }
+    })
+    let vv = s.variant.to_u64()
+    let canvas_cls = if s.variant == 1u8 { "space-canvas space-canvas-t" } else { "space-canvas space-canvas-w" }
+    let sel_id = if s.sel >= 0i64 { s.projs[s.sel.to_u64()].id.clone() } else { "" }
+    let hero_i = hero_idx(s)
+    let t = clock_t(s)
+    let ta = alpha_at(s, s.p)
+    // short windows (item 13): hero block left 16px / hangs from its last line under 740 (tall) or 500 (wide)
+    let short = if vv == 1u64 { s.h < 740.0f32 } else { s.h < 500.0f32 }
+    let tag_on = s.h >= 600.0f32
+    let hero_bottom = if vv == 1u64 { std.f32.max(8.0f32, 32.0f32 * s.u) } else { std.f32.max(8.0f32, 80.0f32 * s.u) }
+    // wall: the covered area of the fit rule (same place as the still picture): left vw/2 - 1200u
+    // (wide) or vw/2 - 690u (tall), bottom on the stage bottom, 2400u or 1380u wide (item 3)
+    let fw = engine.data.FRAME_W[vv]
+    let fh = engine.data.FRAME_H[vv]
+    let co = vv * 4u64
+    let cov_l = engine.data.COV[co]
+    let cov_r = engine.data.COV[co + 1u64]
+    let cov_t = engine.data.COV[co + 2u64]
+    let cov_b = engine.data.COV[co + 3u64]
+    let bg_style = "left:${fixed(s.w * 0.5f32 - (fw * 0.5f32 + cov_l) * s.u, 2)}px;top:${fixed(s.h - (fh + cov_t) * s.u, 2)}px;width:${fixed((fw + cov_l + cov_r) * s.u, 2)}px;height:${fixed((fh + cov_t + cov_b) * s.u, 2)}px;"
+    // hero text rect (orbit.json heroTextRectPx) in CSS px
+    let hr = vv * 4u64
+    let hx0 = orbitdata.HERO_RECT[hr]
+    let hy0 = orbitdata.HERO_RECT[hr + 1u64]
+    let hx1 = orbitdata.HERO_RECT[hr + 2u64]
+    let hy1 = orbitdata.HERO_RECT[hr + 3u64]
+    let hleft = s.w * 0.5f32 + (hx0 - fw * 0.5f32) * s.u
+    let htop = s.h - (fh - hy0) * s.u
+    let hwid = (hx1 - hx0) * s.u
+    let hhei = (hy1 - hy0) * s.u
+    // hero block: hangs from its last line at the rect bottom; the tagline wraps at the hero rect
+    // width max(210px, 232u wide / 452u tall); the name keeps its one line (up to 392u wide / 484u
+    // tall, the "Brass Lantern" width); the letters start at the rect left (no button padding)
+    let hbot = s.h - (fh - hy1) * s.u
+    let tag_w = if vv == 1u64 { std.f32.max(210.0f32, 452.0f32 * s.u) } else { std.f32.max(210.0f32, 232.0f32 * s.u) }
+    // wide: the name wraps in the rect width; tall: one line up to x 520 (484 design px)
+    let blk_w = if vv == 1u64 { std.f32.max(210.0f32, 484.0f32 * s.u) } else { tag_w }
+    let tag_wc = std.f32.min(tag_w, s.w - 32.0f32)
+    let blk_wc = std.f32.min(blk_w, s.w - 32.0f32)
+    let hbl = if short { 16.0f32 } else { std.f32.max(16.0f32, hleft) }
+    // CSS bottom = distance from the stage bottom to the rect bottom
+    let hbb = if short { hero_bottom } else { (fh - hy1) * s.u }
+    // hero sprite weight (0 = solid mesh only) for the opacity check
+    let hc = obj_state(s, hero_i, t)
+    let hb = blur_for(s, hero_i, hc[2])
+    let hsw = std.f32.min(1.0f32, std.f32.max(0.0f32, (hb - SHARP_MAX) / (SPRITE_MIN - SHARP_MAX)))
+    let style_root = "--u:${fixed(s.u, 4)};"
+    let mut_seen = ""
+    for i in 0..engine.data.STEPS {
+        if i > 0u64 { mut_seen = "${mut_seen}," }
+        mut_seen = "${mut_seen}${s.seen[i]}"
+    }
+    let seen_attr = mut_seen.clone()
+    let _ = vv
+    v.div(class: "eng") { v =>
+        v.attr("style", style_root)
+        v.attr("data-variant", if s.variant == 1u8 { "tall" } else { "wide" })
+        v.attr("data-short", if short { "1" } else { "0" })
+        v.attr("data-tag", if tag_on { "1" } else { "0" })
+        v.attr("data-hero", s.projs[hero_i].id.clone())
+        v.attr("data-hbox", "${fixed(hbl, 2)},${fixed(hbb, 2)},${fixed(blk_wc, 2)},${fixed(tag_wc, 2)}")
+        v.attr("data-herosw", "${(hsw * 100.0f32).to_i64()}")
+        v.attr("data-fail", if s.fail != 0u8 { "load-failed" } else { "" })
+        v.attr("data-objbox", obj_boxes(s, vp_of(s), t))
+        v.attr("data-herobox", hero_box(s, vp_of(s), t, hero_i))
+        v.attr("data-herorest", hero_rest_box(s, hero_i))
+        v.attr("data-herodrift", fixed(hero_drift_px(s, hero_i), 2))
+        v.attr("data-motion", if s.on && s.armed { "1" } else { "0" })
+        v.attr("data-sel", sel_id)
+        v.attr("data-armed", if s.armed { "1" } else { "0" })
+        v.attr("data-stage", "${s.stage}")
+        v.attr("data-port", "${s.port_stage},${s.port_mask},${s.port_w},${s.port_h},${s.port_verts},${s.port_idx}")
+        v.attr("data-t", "${s.t_ms}")
+        v.attr("data-frames", "${s.frames}")
+        v.attr("data-p", "${(s.p * 100.0f32).to_i64()}")
+        v.attr("data-reactions", "${s.reactions}")
+        v.attr("data-seen", seen_attr.clone())
+        v.attr("data-par", "${(s.par_x * 100.0f32).to_i64()},${(s.par_y * 100.0f32).to_i64()}")
+        v.on(web.KEY_DOWN) { ev => if ev.key == "Escape" { .Some(.Close) } else { .None } }
+        v.el("img", class: "space-bg") { v =>
+            v.attr("style", bg_style)
+            v.attr("src", if s.variant == 1u8 { "/space/bg-tall.webp" } else { "/space/bg-wide.webp" })
+            v.attr("alt", "")
+            v.attr("draggable", "false")
+        }
+        v.el("canvas", class: canvas_cls, label: "Live scene: eight project objects orbiting a fixed portrait. Scroll to move through the projects; choose a name for details.") { v =>
+            v.attr("data-bw-gpu-ready", if s.stage == 3u8 && s.port_mask == 3u32 { "1" } else { "0" })
+            pointer_events(mut v)
+        }
+        v.div(class: "space-labels") { v =>
+            for i in 0..engine.data.STEPS {
+                let lp = label_css(s, i, t)
+                let p_name = s.projs[i].name.clone()
+                let p_id = s.projs[i].id.clone()
+                let p_tagline = s.projs[i].tagline.clone()
+                let p_line = release_line(s.projs[i], s.year)
+                let is_hero = i == hero_i
+                let selected = s.sel == i.to_i64()
+                // name half width: font = max(13, 28u tall / 18u wide) CSS px; half = 0.30 * letters * font + 6
+                let font_n = if s.variant == 1u8 { std.f32.max(13.0f32, 28.0f32 * s.u) } else { std.f32.max(13.0f32, 18.0f32 * s.u) }
+                let half = 0.30f32 * p_name.len().to_f32() * font_n + 6.0f32
+                let px = if is_hero { lp[0] } else { std.f32.min(s.w - half, std.f32.max(half, lp[0])) }
+                let py = if is_hero { lp[1] } else { std.f32.min(s.h - 24.0f32, std.f32.max(24.0f32, lp[1])) }
+                let hst = if is_hero {
+                    "left:${fixed(hbl, 2)}px;bottom:${fixed(hbb, 2)}px;top:auto;max-width:${fixed(blk_wc, 2)}px;opacity:${fixed(ta, 3)};"
+                } else {
+                    "left:${fixed(px, 2)}px;top:${fixed(py, 2)}px;opacity:${fixed(ta, 3)};"
+                }
+                let st = hst
+                let lcls = if is_hero && selected { "lbl lbl--hero lbl--sel" } else if is_hero { "lbl lbl--hero" } else if selected { "lbl lbl--sel" } else if s.pulse[i] > 0u32 { "lbl lbl--react" } else { "lbl" }
+                let lkey = "lbl-${i}"
+                let lab = "Show ${p_name} details"
+                v.el("button", key: lkey, class: lcls, label: lab) { v =>
+                    v.attr("type", "button")
+                    v.attr("style", st)
+                    v.attr("data-bw-label", p_id.clone())
+                    v.attr("aria-pressed", if selected { "true" } else { "false" })
+                    v.on_click(.Select(i.to_i64()))
+                    v.span(class: "lbl__name") { v => v.text(p_name.clone()) }
+                    if is_hero {
+                        if !p_tagline.is_empty() && tag_on {
+                            v.span(class: "lbl__line") { v => v.text(p_tagline.clone()) }
+                        }
+                        v.span(class: "lbl__rel") { v => v.text(p_line) }
+                    }
+                }
+            }
+        }
+        v.el("input", key: "bus", class: "space-bus") { v =>
+            v.attr("type", "hidden")
+            v.attr("data-bw-bus", "1")
+            v.attr("value", "")
+            v.attr("tabindex", "-1")
+            v.attr("aria-hidden", "true")
+            // the framework reads an input event's value from the element the handler is bound to
+            v.on(web.INPUT) { ev => .Some(.Bus(ev.value.clone())) }
+        }
+        if s.sel >= 0i64 {
+            let p = s.projs[s.sel.to_u64()]
+            let p_name = p.name.clone()
+            let p_id = p.id.clone()
+            let p_status = p.status.clone()
+            let p_tagline = p.tagline.clone()
+            let p_line = release_line(p, s.year)
+            let p_hi = p.hi.clone()
+            let p_prev = p.prev.clone()
+            let p_tag = p.tag.clone()
+            let p_url = p.url.clone()
+            let p_src = p.src.clone()
+            let p_home = p.home.clone()
+            let p_iso = p.iso.clone()
+            let slab = "${p_name} details"
+            v.el("section", key: "panel", class: "pnl", label: slab) { v =>
+                v.attr("data-project", p_id.clone())
+                v.h2 { v => v.text(p_name.clone()) }
+                v.p(class: "pnl__row") { v =>
+                    v.span(class: "pnl__badge") { v => v.text(p_line.clone()) }
+                    let c = if p_hi == "new" { "New release" } else if p_hi == "recent" { "Recent" } else { "" }
+                    if !c.is_empty() { v.span(class: "pnl__chip") { v => v.text(c) } }
+                }
+                v.p(class: "pnl__tag") { v => v.text(p_tagline.clone()) }
+                if !p_iso.is_empty() {
+                    v.p(class: "pnl__meta") { v =>
+                        v.text("Released ")
+                        v.el("time") { v =>
+                            v.attr("datetime", p_iso.clone())
+                            v.text(p_iso.clone())
+                        }
+                        if !p_prev.is_empty() { v.text(" · previous ${p_prev}") }
+                    }
+                }
+                if !(p_status == "released" && !p_tag.is_empty()) {
+                    v.p(class: "pnl__meta") { v => v.text("Status: ${p_status}") }
+                }
+                v.p(class: "pnl__links") { v =>
+                    if !p_tag.is_empty() {
+                        v.link(p_url.clone(), class: "pnl__link") { v =>
+                            v.attr("rel", "noopener")
+                            v.text("Release notes")
+                        }
+                    }
+                    v.link(p_src.clone(), class: "pnl__link") { v =>
+                        v.attr("rel", "noopener")
+                        v.text("Source on GitHub")
+                    }
+                    if !p_home.is_empty() {
+                        v.link(p_home.clone(), class: "pnl__link") { v =>
+                            v.attr("rel", "noopener")
+                            v.text("Project home")
+                        }
+                    }
+                }
+                v.el("button", key: "close-btn", class: "pnl__close", label: "Close details") { v =>
+                    v.attr("type", "button")
+                    v.attr("data-bw-close", "1")
+                    v.on_click(.Close)
+                    v.text("Close")
+                }
+            }
+        }
+    }
+}
+
+pub fn part(move props: Props) -> web.Part<State, Msg, Props> {
+    let base = web.Part.from("engine-scene", init, draw, on)
+    let mounted = base.on_mount(mount)
+    web.Part.with(mounted, move props)
+}
+
+pub fn islands(mut b: web.Bundle) {
+    let base = web.Part.from("engine-scene", init, draw, on)
+    let mounted = base.on_mount(mount)
+    b.add(mounted)
+}

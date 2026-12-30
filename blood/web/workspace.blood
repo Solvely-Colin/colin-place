@@ -1,0 +1,13 @@
+// blood-web v4 workspace, trimmed to what builds the colin.place scene:
+// pkg/web (framework kernel) + examples/engine-scene (island package `engine`)
+// + examples/engine-wasm (`engine.wasm` entry exporting bw_call). Toolchain: Blood 0.0.26.
+// package.lock keeps only the one locked dep pkg/web needs (motion, Blood toolchain tag v0.0.26).
+Workspace {
+    toolchain: "0.0.26"
+    members: [
+        "pkg/web",
+        "examples/engine-scene",
+        "examples/engine-wasm",
+    ]
+    grants: []
+}

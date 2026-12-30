@@ -28,16 +28,28 @@ export async function kvGet<T>(key: string): Promise<T | null> {
   }
 }
 
-export async function kvSet(key: string, value: unknown): Promise<boolean> {
+export async function kvSet(
+  key: string,
+  value: unknown,
+  timeoutMs?: number
+): Promise<boolean> {
   const c = creds();
   if (!c) return false;
   try {
-    const res = await fetch(c.url + "/pipeline", {
+    const init: RequestInit = {
       method: "POST",
       headers: { Authorization: "Bearer " + c.token, "Content-Type": "application/json" },
       body: JSON.stringify([["SET", key, JSON.stringify(value)]]),
       cache: "no-store",
-    });
+    };
+    if (
+      timeoutMs !== undefined &&
+      typeof AbortSignal !== "undefined" &&
+      typeof AbortSignal.timeout === "function"
+    ) {
+      init.signal = AbortSignal.timeout(timeoutMs);
+    }
+    const res = await fetch(c.url + "/pipeline", init);
     return res.ok;
   } catch {
     return false;

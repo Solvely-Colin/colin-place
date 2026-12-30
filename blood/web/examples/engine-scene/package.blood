@@ -1,0 +1,10 @@
+/// colin.place engine island (pkg/web v4 Part + local patched gpu.blood command buffer).
+Package {
+    name: "engine"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "web" }
+    ]
+}

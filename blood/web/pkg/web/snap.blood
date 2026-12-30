@@ -1,0 +1,432 @@
+/// SSR HTML rendering, CSS float formatting, and `SNAPSHOT` / `RESTORE` codecs.
+namespace web
+
+/// Renders a flat-arena `Tree` to clean SSR HTML (used as the parity oracle for `SsrSink`).
+pub fn render_tree_html(tree: Tree, mut out: std.bytes.Bytes) {
+    let none_sel: Option<str> = .None
+    let ch = tree.first_root
+    while ch != NO_NODE {
+        let ci = ch.to_u64()
+        render_node_html(tree, ci, none_sel, mut out)
+        ch = tree.nodes[ci].next_sib
+    }
+}
+
+pub fn is_bool_attr(name: str) -> bool {
+    match name {
+        "hidden" | "disabled" | "required" | "readonly" | "autofocus" | "inert"
+        | "checked" | "selected" | "multiple" | "open" | "novalidate" => true,
+        _ => false,
+    }
+}
+
+priv fn node_value_of(tree: Tree, n: Node) -> Option<str> {
+    if n.extra_idx != NO_NODE {
+        let ex = tree.extras[n.extra_idx.to_u64()]
+        for i in 0..ex.str_props.len() {
+            if tree.span_eq_str(ex.str_props[i].name, "value") {
+                return .Some(tree.span_str(ex.str_props[i].val))
+            }
+        }
+    }
+    let ao = n.attr_off.to_u64()
+    for i in 0..n.attr_len.to_u64() {
+        let a = tree.attrs[ao + i]
+        if tree.span_eq_str(a.name, "value") { return .Some(tree.span_str(a.val)) }
+    }
+    .None
+}
+
+priv fn option_effective_value(tree: Tree, n: Node) -> str {
+    if node_value_of(tree, n) is .Some(v) { return v }
+    let buf = std.bytes.Bytes.new()
+    let ch = n.first_child
+    while ch != NO_NODE {
+        let cn = tree.nodes[ch.to_u64()]
+        if cn.kind is .Text {
+            let lo = cn.text.off.to_u64()
+            buf.push_bytes(tree.strs.view_of()[lo..(lo + cn.text.len.to_u64())])
+        }
+        ch = cn.next_sib
+    }
+    std.bytes.Bytes.into_str_lossy(move buf)
+}
+
+priv fn render_node_html(tree: Tree, idx: u64, selected_val: Option<str>, mut out: std.bytes.Bytes) {
+    let n = tree.nodes[idx]
+    match n.kind {
+        .Text => push_escaped(mut out, tree.span_str(n.text)),
+        .RawHtml => {
+            let lo = n.text.off.to_u64()
+            out.push_bytes(tree.strs.view_of()[lo..(lo + n.text.len.to_u64())])
+        },
+        .Memo => (),
+        .Elem => {
+            let tag = tree.span_str(n.text)
+            let is_textarea = tag == "textarea"
+            let is_select = tag == "select"
+            let is_option = tag == "option"
+            let has_selected = false
+            out.push_byte('<')
+            out.push_str(tag)
+            let ao = n.attr_off.to_u64()
+            for i in 0..n.attr_len.to_u64() {
+                let a = tree.attrs[ao + i]
+                let aname = tree.span_str(a.name)
+                if aname == "value" && (is_textarea || is_select) { continue }
+                if aname == "selected" { has_selected = true }
+                let aval = tree.span_str(a.val)
+                out.push_byte(' ')
+                out.push_str(aname)
+                if !aval.is_empty() || !is_bool_attr(aname) {
+                    out.push_str("=\"")
+                    push_escaped(mut out, aval)
+                    out.push_byte('"')
+                }
+            }
+            if n.extra_idx != NO_NODE {
+                let ex = tree.extras[n.extra_idx.to_u64()]
+                for i in 0..ex.str_props.len() {
+                    let p = ex.str_props[i]
+                    if tree.span_eq_str(p.name, "value") && !is_textarea && !is_select {
+                        out.push_str(" value=\"")
+                        push_escaped(mut out, tree.span_str(p.val))
+                        out.push_byte('"')
+                    }
+                }
+                for i in 0..ex.bool_props.len() {
+                    let p = ex.bool_props[i]
+                    if !p.val { continue }
+                    if tree.span_eq_str(p.name, "checked") { out.push_str(" checked") }
+                    else if tree.span_eq_str(p.name, "disabled") { out.push_str(" disabled") }
+                    else if tree.span_eq_str(p.name, "selected") && !has_selected {
+                        out.push_str(" selected")
+                        has_selected = true
+                    }
+                }
+            }
+            if is_option && !has_selected {
+                if selected_val is .Some(sv) {
+                    if option_effective_value(tree, n) == sv { out.push_str(" selected") }
+                }
+            }
+            out.push_byte('>')
+            if is_void_tag(tag) { return }
+            if is_textarea {
+                if node_value_of(tree, n) is .Some(tv) {
+                    if tv.starts_with("\n") { out.push_byte('\n') }
+                    push_escaped(mut out, tv)
+                } else {
+                    let none_sel: Option<str> = .None
+                    let ch = n.first_child
+                    while ch != NO_NODE {
+                        let ci = ch.to_u64()
+                        render_node_html(tree, ci, none_sel, mut out)
+                        ch = tree.nodes[ci].next_sib
+                    }
+                }
+            } else {
+                let child_sel: Option<str> = if is_select {
+                    node_value_of(tree, n)
+                } else if tag == "optgroup" {
+                    selected_val.clone()
+                } else {
+                    .None
+                }
+                let ch = n.first_child
+                while ch != NO_NODE {
+                    let ci = ch.to_u64()
+                    render_node_html(tree, ci, child_sel, mut out)
+                    ch = tree.nodes[ci].next_sib
+                }
+            }
+            out.push_str("</")
+            out.push_str(tag)
+            out.push_byte('>')
+        },
+    }
+}
+
+/// Formats a `f32` to at most 2 decimal places for CSS style writes.
+pub fn fmt_f32_2(x: f32) -> str {
+    let neg = x < 0.0
+    let ax = if neg { 0.0 - x } else { x }
+    let scaled: u64 = (ax * 100.0 + 0.5).to_u64()
+    let whole = scaled / 100u64
+    let frac = scaled % 100u64
+    let out = std.bytes.Bytes.new()
+    if neg && scaled > 0u64 { out.push_byte('-') }
+    out.push_u64(whole)
+    if frac > 0u64 {
+        out.push_byte('.')
+        if frac < 10u64 {
+            out.push_byte('0')
+            out.push_u64(frac)
+        } else if frac % 10u64 == 0u64 {
+            out.push_u64(frac / 10u64)
+        } else {
+            out.push_u64(frac)
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Formats a `f32` to at most 3 decimal places (for smooth scale/opacity).
+pub fn fmt_f32_3(x: f32) -> str {
+    let neg = x < 0.0
+    let ax = if neg { 0.0 - x } else { x }
+    let scaled: u64 = (ax * 1000.0 + 0.5).to_u64()
+    let whole = scaled / 1000u64
+    let frac = scaled % 1000u64
+    let out = std.bytes.Bytes.new()
+    if neg && scaled > 0u64 { out.push_byte('-') }
+    out.push_u64(whole)
+    if frac > 0u64 {
+        out.push_byte('.')
+        if frac < 10u64 { out.push_str("00"); out.push_u64(frac) }
+        else if frac < 100u64 { out.push_byte('0'); out.push_u64(frac) }
+        else { out.push_u64(frac) }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Serializes `Store` (locals, loads, springs) into a snapshot stream.
+@inline(never)
+pub fn write_store_snap(s: Store, mut out: WireOut) {
+    out.u32(s.locals.len().to_u32())
+    for i in 0..s.locals.len() {
+        out.u64(s.locals[i].id)
+        out.u64(s.locals[i].schema)
+        out.bytes(s.locals[i].bytes)
+    }
+    out.u32(s.loads.len().to_u32())
+    for i in 0..s.loads.len() {
+        out.str(s.loads[i].key)
+        out.str(s.loads[i].url)
+        out.u64(s.loads[i].schema)
+        out.bool(s.loads[i].has_value)
+        out.str(s.loads[i].json)
+        out.bool(s.loads[i].seeded)
+    }
+    out.u32(s.springs.len().to_u32())
+    for i in 0..s.springs.len() {
+        out.u64(s.springs[i].id)
+        out.f32(s.springs[i].val.x)
+        out.f32(s.springs[i].val.v)
+        out.f32(s.springs[i].val.to)
+        out.bool(s.springs[i].initialized)
+        out.bool(s.springs[i].is_presence)
+    }
+    out.bool(s.hydrated)
+    out.u32(s.presences.len().to_u32())
+    for i in 0..s.presences.len() {
+        out.u64(s.presences[i].id)
+        out.u32(s.presences[i].items.len().to_u32())
+        for j in 0..s.presences[i].items.len() {
+            let it = s.presences[i].items[j]
+            out.str(it.key)
+            out.u64(it.schema)
+            out.bytes(it.bytes)
+            out.bool(it.alive)
+            out.u64(it.order)
+        }
+    }
+}
+
+@inline(never)
+pub fn read_store_snap(mut src: WireIn) -> Store fails { WireError } {
+    let s = Store.new()
+    let nl = src.u32()?.to_u64()
+    for _i in 0..nl {
+        let id = src.u64()?
+        let schema = src.u64()?
+        let bytes = src.bytes()?
+        s.locals.push(LocalSlot { id, schema, bytes, seen: true })
+    }
+    let nd = src.u32()?.to_u64()
+    for _i in 0..nd {
+        let key = src.str()?
+        let url = src.str()?
+        let schema = src.u64()?
+        let has_value = src.bool()?
+        let json = src.str()?
+        let seeded = src.bool()?
+        let req_url = if has_value || seeded { url.clone() } else { "" }
+        s.loads.push(LoadSlot {
+            key, url, schema, has_value, json, error: .None,
+            loading: false, seeded, fresh: false, requested_url: req_url,
+            force_refresh: false, seen: true,
+        })
+    }
+    let ns = src.u32()?.to_u64()
+    for _i in 0..ns {
+        let id = src.u64()?
+        let x = src.f32()?
+        let v = src.f32()?
+        let to = src.f32()?
+        let initialized = src.bool()?
+        let is_presence = src.bool()?
+        s.springs.push(SpringSlot {
+            id,
+            val: motion.Value { x, v, to },
+            spring: motion.SETTLE.enter,
+            spring_neg: motion.SETTLE.exit,
+            lane: .Geometry,
+            delay_s: 0.0,
+            is_presence,
+            initialized,
+            dirty: initialized,
+            seen: true,
+        })
+    }
+    s.rebuild_spring_idx()
+    s.hydrated = src.bool()?
+    let np = src.u32()?.to_u64()
+    for _i in 0..np {
+        let pid = src.u64()?
+        let ni = src.u32()?.to_u64()
+        let items: Vec<PresenceItem> = []
+        for _j in 0..ni {
+            items.push(PresenceItem {
+                key: src.str()?,
+                schema: src.u64()?,
+                bytes: src.bytes()?,
+                alive: src.bool()?,
+                order: src.u64()?,
+            })
+        }
+        s.presences.push(PresenceList { id: pid, items, seen: true })
+    }
+    s
+}
+
+/// Serializes the flat-arena DOM `Tree` (with `dom_id` handles) for in-place HMR diffing.
+/// Trees containing `View.memo` nodes write version 0 so `RESTORE` cleanly remounts DOM
+/// while still preserving `State` and `Store`.
+@inline(never)
+pub fn write_tree_snap(t: Tree, next_dom_id: u32, mut out: WireOut) {
+    if t.has_memo {
+        out.u32(0u32)
+        return
+    }
+    out.u32(TREE_WIRE_VERSION)
+    out.u32(next_dom_id)
+    out.u32(t.first_root)
+    out.u32(t.last_root)
+    out.u32(t.root_count)
+    out.bytes(t.strs.view_of())
+    out.u32(t.attrs.len().to_u32())
+    for i in 0..t.attrs.len() {
+        let a = t.attrs[i]
+        out.u32(a.name.off); out.u32(a.name.len)
+        out.u32(a.val.off); out.u32(a.val.len)
+    }
+    out.u32(t.handlers.len().to_u32())
+    for i in 0..t.handlers.len() {
+        let h = t.handlers[i]
+        out.u8(h.ev_code); out.u8(h.flags); out.u64(h.id)
+    }
+    out.u32(t.extras.len().to_u32())
+    for i in 0..t.extras.len() {
+        let ex = t.extras[i]
+        out.u32(ex.str_props.len().to_u32())
+        for j in 0..ex.str_props.len() {
+            let p = ex.str_props[j]
+            out.u32(p.name.off); out.u32(p.name.len)
+            out.u32(p.val.off); out.u32(p.val.len)
+        }
+        out.u32(ex.bool_props.len().to_u32())
+        for j in 0..ex.bool_props.len() {
+            let p = ex.bool_props[j]
+            out.u32(p.name.off); out.u32(p.name.len); out.bool(p.val)
+        }
+    }
+    out.u32(t.nodes.len().to_u32())
+    for i in 0..t.nodes.len() {
+        let n = t.nodes[i]
+        let k: u8 = match n.kind { .Elem => 0u8, .Text => 1u8, .RawHtml => 2u8, .Memo => 3u8 }
+        out.u8(k)
+        out.u64(n.key_id)
+        out.u32(n.text.off); out.u32(n.text.len)
+        out.u32(n.dom_id)
+        out.u32(n.first_child); out.u32(n.last_child); out.u32(n.next_sib); out.u32(n.child_count)
+        out.u32(n.attr_off); out.u32(n.handler_off); out.u32(n.extra_idx)
+        out.u16(n.attr_len); out.u16(n.handler_len)
+    }
+}
+
+@inline(never)
+pub fn read_tree_snap(mut src: WireIn) -> Option<(Tree, u32)> {
+    let r: Result<(Tree, u32), WireError> = try {
+        let ver = src.u32()?
+        if ver != TREE_WIRE_VERSION { fail WireError.BadData }
+        let next_dom_id = src.u32()?
+        let first_root = src.u32()?
+        let last_root = src.u32()?
+        let root_count = src.u32()?
+        let raw_strs = src.bytes()?
+        let strs = std.bytes.Bytes.from_vec(move raw_strs)
+        let na = src.u32()?.to_u64()
+        let attrs = Vec.with_capacity<AttrRec>(na)
+        for _i in 0..na {
+            attrs.push(AttrRec {
+                name: StrSpan { off: src.u32()?, len: src.u32()? },
+                val: StrSpan { off: src.u32()?, len: src.u32()? },
+            })
+        }
+        let nh = src.u32()?.to_u64()
+        let handlers = Vec.with_capacity<HandlerSpec>(nh)
+        for _i in 0..nh {
+            handlers.push(HandlerSpec { ev_code: src.u8()?, flags: src.u8()?, id: src.u64()? })
+        }
+        let ne = src.u32()?.to_u64()
+        let extras = Vec.with_capacity<NodeExtra>(ne)
+        for _i in 0..ne {
+            let nsp = src.u32()?.to_u64()
+            let str_props = Vec.with_capacity<AttrRec>(nsp)
+            for _j in 0..nsp {
+                str_props.push(AttrRec {
+                    name: StrSpan { off: src.u32()?, len: src.u32()? },
+                    val: StrSpan { off: src.u32()?, len: src.u32()? },
+                })
+            }
+            let nbp = src.u32()?.to_u64()
+            let bool_props = Vec.with_capacity<BoolPropRec>(nbp)
+            for _j in 0..nbp {
+                bool_props.push(BoolPropRec {
+                    name: StrSpan { off: src.u32()?, len: src.u32()? },
+                    val: src.bool()?,
+                })
+            }
+            extras.push(NodeExtra { str_props, bool_props, bindings: [] })
+        }
+        let nn = src.u32()?.to_u64()
+        let nodes = Vec.with_capacity<Node>(nn)
+        for _i in 0..nn {
+            let kb = src.u8()?
+            let kind: NodeKind = if kb == 0u8 { .Elem } else if kb == 1u8 { .Text } else { .RawHtml }
+            nodes.push(Node {
+                key_id: src.u64()?,
+                text: StrSpan { off: src.u32()?, len: src.u32()? },
+                dom_id: src.u32()?,
+                first_child: src.u32()?,
+                last_child: src.u32()?,
+                next_sib: src.u32()?,
+                child_count: src.u32()?,
+                attr_off: src.u32()?,
+                handler_off: src.u32()?,
+                extra_idx: src.u32()?,
+                attr_len: src.u16()?,
+                handler_len: src.u16()?,
+                kind,
+                bindings_dirty: false,
+            })
+        }
+        let tree = Tree {
+            nodes, strs, attrs, handlers, extras, bound_nodes: [],
+            first_root, last_root, root_count, has_memo: false,
+        }
+        (tree, next_dom_id)
+    }
+    r.ok()
+}

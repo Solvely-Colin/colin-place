@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Built scene and its Blood sources, checked by their own tools.
+    "public/space/**",
+    "blood/**",
   ]),
 ]);
 

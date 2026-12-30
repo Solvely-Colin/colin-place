@@ -1,0 +1,154 @@
+/* colin.place scene engine: every rule is scoped under .space-scene (no html/body styles, no ids).
+   Sizes are design px scaled by --u (CSS px per design px, set on the root by engine.js):
+   names 18 / hero 44 / tagline 17 wide; 28 / 54 / 26 tall; never below 13 px on screen. */
+.space-scene {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  font-family: var(--font-space, "Gabarito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  color: #f3ebda;
+}
+.space-scene .space-mount, .space-scene .eng { position: absolute; inset: 0; }
+.space-scene .space-bg {
+  position: absolute; left: 0; top: 0; pointer-events: none; max-width: none;
+  user-select: none; -webkit-user-drag: none;
+}
+.space-scene .space-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  pointer-events: auto; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 220ms ease;
+}
+.space-scene .space-canvas[data-bw-gpu-ready="1"] { opacity: 1; }
+.space-scene .space-canvas:active { cursor: grabbing; }
+.space-scene .space-canvas[data-bw-gpu="none"], .space-scene .space-canvas.bw-gpu-lost { opacity: 0 !important; }
+.space-scene .space-labels { position: absolute; inset: 0; pointer-events: none; }
+
+/* names */
+.space-scene .lbl {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  margin: 0; padding: 6px 8px; min-height: 44px; min-width: 44px;
+  background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+  color: #f3ebda; font-family: var(--font-space, "Gabarito", ui-sans-serif, system-ui, sans-serif); font-weight: 600;
+  font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 18px)); line-height: 1.1; letter-spacing: 0;
+  text-transform: none; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 18px rgba(0, 0, 0, 0.9);
+}
+.space-scene .eng[data-variant="tall"] .lbl { font-size: max(13px, calc(var(--hf, 1) * var(--u, 0.5) * 28px)); }
+.space-scene .lbl:hover { color: #ffffff; }
+.space-scene .lbl__name { border-bottom: 1px solid transparent; }
+.space-scene .lbl--sel .lbl__name { border-bottom-color: rgba(243, 235, 218, 0.75); }
+.space-scene .lbl--react .lbl__rel { color: #ff9d86; }
+.space-scene .lbl:focus-visible { outline: 2px solid #ffc0b4; outline-offset: 2px; }
+
+/* release line and tagline live in the hero label */
+.space-scene .lbl__rel {
+  font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 17px * 0.78)); font-weight: 600; letter-spacing: 0;
+  text-transform: none; color: #ffc0b4; line-height: 1.25; white-space: normal;
+}
+.space-scene .lbl__line {
+  font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 17px)); font-weight: 500; letter-spacing: 0;
+  text-transform: none; color: #f3ebda; line-height: 1.3; white-space: normal;
+}
+.space-scene .lbl--hero {
+  align-items: flex-start; justify-content: flex-end; text-align: left; white-space: normal; z-index: 3;
+  padding: 0 0 2px 0; /* no horizontal padding: the letters start at the rect left (44 / 36 design px) */
+  transform: translate(0, 0); gap: 2px;
+}
+.space-scene .lbl--hero .lbl__name { font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 44px)); letter-spacing: 0; line-height: 1.02; white-space: normal; max-width: var(--tw, none); }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__name { white-space: nowrap; max-width: none; }
+.space-scene .lbl--hero .lbl__rel { font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 17px)); max-width: var(--tw, none); line-height: 1.15; }
+.space-scene .lbl--hero .lbl__line { font-size: max(13px, calc(var(--hf, 1) * var(--u, 1) * 17px)); max-width: var(--tw, none); }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__name { font-size: max(13px, calc(var(--hf, 1) * var(--u, 0.5) * 54px)); }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__rel { font-size: max(13px, calc(var(--hf, 1) * var(--u, 0.5) * 26px * 0.72)); line-height: 1.15; }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__line { font-size: max(13px, calc(var(--hf, 1) * var(--u, 0.5) * 26px)); }
+
+/* short windows: the fit loop drops the tagline when it cannot fit under the hero without crossing it */
+.space-scene.space-taghide .eng[data-short="1"] .lbl__line { display: none; }
+
+/* details panel */
+.space-scene .pnl {
+  position: absolute; left: 16px; bottom: 16px; z-index: 5; width: min(430px, 58%);
+  padding: 16px 18px; pointer-events: auto;
+  background: rgba(13, 17, 27, 0.92); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+.space-scene .pnl h2 {
+  margin: 0 0 6px; padding-right: 64px; font-size: max(13px, calc(var(--u, 1) * 28px)); line-height: 1.1; font-weight: 600; color: #f3ebda;
+}
+.space-scene .pnl p { margin: 0 0 6px; font-size: max(13px, calc(var(--u, 1) * 15px)); line-height: 1.4; }
+.space-scene .pnl__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.space-scene .pnl__badge { font-weight: 600; color: #ffc0b4; }
+.space-scene .pnl__chip {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2); color: #f3ebda;
+}
+.space-scene .pnl__tag { color: #f3ebda; }
+.space-scene .pnl__meta { color: #b9c0cf; font-size: max(13px, calc(var(--u, 1) * 13px)) !important; }
+.space-scene .pnl__links { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 2px !important; }
+.space-scene .pnl__link { color: #b9d2ff; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.space-scene .pnl__link:hover { color: #ffffff; text-decoration: underline; }
+.space-scene .pnl__close {
+  position: absolute; top: 10px; right: 10px; min-height: 44px; min-width: 44px; padding: 8px 12px;
+  background: transparent; color: #f3ebda; border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px; cursor: pointer; font: 600 13px/1 inherit;
+}
+.space-scene .pnl__close:focus-visible, .space-scene .pnl__link:focus-visible { outline: 2px solid #ffc0b4; outline-offset: 2px; }
+.space-scene .space-bus { display: none; }
+
+/* short windows (item 13): hero block hangs from its last line (inline left/bottom set by the island),
+   hero name never below 22 px on screen, tagline hidden under 600 px stage height (island omits it) */
+.space-scene .eng[data-short="1"] .lbl--hero .lbl__name { font-size: max(22px, calc(var(--hf, 1) * var(--u, 1) * 44px)); }
+.space-scene .eng[data-variant="tall"][data-short="1"] .lbl--hero .lbl__name { font-size: max(22px, calc(var(--hf, 1) * var(--u, 0.5) * 54px)); }
+
+/* the wall picture sits where it was painted for: BG_RECT in assets_data.blood */
+.space-scene .space-bg {
+  left: calc(50% - var(--u) * 1360px) !important; width: calc(var(--u) * 2720px) !important;
+  top: auto !important; bottom: calc(var(--u) * -160px); height: calc(var(--u) * 1720px) !important;
+}
+.space-scene .eng[data-variant="tall"] .space-bg {
+  left: calc(50% - var(--u) * 850px) !important; width: calc(var(--u) * 1700px) !important; height: calc(var(--u) * 2248px) !important;
+}
+
+/* only the front project's text may shrink to fit, and on ordinary phones it does not need to */
+.space-scene .lbl:not(.lbl--hero) { font-size: max(13px, calc(var(--u, 1) * 18px)); }
+.space-scene .eng[data-variant="tall"] .lbl:not(.lbl--hero) { font-size: max(13px, calc(var(--u, 0.5) * 28px)); }
+
+/* The front project's text follows the same rules as the still picture's (app/components/space/space.css),
+   so nothing moves when the live scene takes over, and it never refits while someone reads it. */
+.space-scene .lbl.lbl--hero { gap: 0; padding: 0; letter-spacing: normal; bottom: max(8px, calc(var(--u) * 80px)) !important; }
+.space-scene .eng[data-variant="tall"] .lbl.lbl--hero { bottom: max(8px, calc(var(--u) * 32px)) !important; }
+.space-scene .eng .lbl--hero .lbl__name {
+  font-size: max(22px, calc(var(--u) * 44px)); line-height: 1.05; letter-spacing: -0.01em; max-width: max(164px, calc(var(--u) * 232px));
+}
+.space-scene .eng .lbl--hero .lbl__line {
+  width: max(164px, calc(var(--u) * 232px)); max-width: none; margin-top: calc(var(--u) * 6px);
+  font-size: max(13px, calc(var(--u) * 17px)); line-height: 1.35;
+}
+.space-scene .eng .lbl--hero .lbl__rel {
+  max-width: none; white-space: nowrap; margin-top: calc(var(--u) * 5px); font-size: max(13px, calc(var(--u) * 17px)); line-height: 1.25;
+}
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__name { font-size: max(22px, calc(var(--u) * 54px)); max-width: none; }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__line { width: max(210px, calc(var(--u) * 452px)); margin-top: calc(var(--u) * 4px); font-size: max(13px, calc(var(--u) * 26px)); }
+.space-scene .eng[data-variant="tall"] .lbl--hero .lbl__rel { margin-top: calc(var(--u) * 4px); font-size: max(13px, calc(var(--u) * 26px)); }
+.space-scene .eng[data-variant="tall"][data-short="1"] .lbl--hero .lbl__line { display: none; } /* no room: the name would sit on the object */
+
+/* details panel: name first, one line of facts, then the clip */
+.space-scene .pnl { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - 32px); overflow-y: auto; }
+.space-scene .pnl h2 { font-size: max(24px, calc(var(--u, 1) * 28px)); padding-right: 84px; }
+.space-scene .pnl__row { padding-right: 84px; }
+.space-scene .pnl__chip { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.space-scene .pnl__meta:has(time), .space-scene .pnl[data-project="openclaw"] .pnl__meta { display: none; }
+.space-scene .pnl__clip {
+  order: 1; position: relative; flex: none; width: min(100%, 48vh); aspect-ratio: 4 / 3; margin-top: 8px;
+  border-radius: 6px; overflow: hidden; background: #1b2230;
+}
+.space-scene .pnl__clip > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.space-scene .pnl__clip video { opacity: 0; }
+.space-scene .pnl__clip video[data-on] { opacity: 1; }
+/* phones: small enough that the panel stays below the Skip and Motion buttons */
+.space-scene .eng[data-variant="tall"] .pnl__clip { width: min(100%, 22vh); }
+@media (max-height: 560px) { .space-scene .pnl__clip { display: none; } }
+/* low phone windows have no room for both: Skip and Motion step aside until the panel closes */
+@media (max-height: 739px) and (orientation: portrait) { #space:has(.pnl) .space-controls { visibility: hidden; } }
+
+@media (max-width: 700px) {
+  .space-scene .pnl { left: 8px; right: 8px; bottom: 8px; width: auto; }
+}

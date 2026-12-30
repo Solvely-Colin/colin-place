@@ -1,0 +1,169 @@
+/// Regression tests for BWOP v4 UTF-16 arena, LIS diff, OP_CLEAR_CHILDREN,
+/// OP_CLONE_SEQ template cloning, and View.memo (render + route + removal).
+namespace web
+
+priv fn build_rows(ids: [u64]) -> Tree {
+    let v = View.from_core<Empty>(ViewCore.new_render(Store.new(), false))
+    v.el("tbody") { v =>
+        for i in 0..ids.len() {
+            let id = ids[i]
+            let ks = "${id}"
+            v.el("tr", .{ key: ks }) { v =>
+                v.el("td", .{ class: "c1" }) { v => v.text(ks) }
+                v.el("td", .{ class: "c2" }) { v => v.text("row-${id}") }
+            }
+        }
+    }
+    let View { core, routed: _ } = v
+    core.tree
+}
+
+test "BWOP v4 UTF-16 offsets handle ASCII, BMP, and 4-byte surrogate pairs plus trailing bins" {
+    let ops = OpBuf.new()
+    ops.clear(7u32)
+    ops.set_text(1u32, "a—b")     // 3 UTF-16 units (5 UTF-8 bytes)
+    ops.set_text(2u32, "😀x")     // 3 UTF-16 units (5 UTF-8 bytes: surrogate pair + 'x')
+    ops.cmd_cap(CAP_CANVAS2D, "#c", [0xffu8, 0x00u8, 0x42u8])
+    assert (ops.flags & FLAG_UTF16_OFFSETS) != 0u16
+    assert (ops.flags & FLAG_NON_ASCII) != 0u16
+    assert (ops.flags & FLAG_HAS_BIN) != 0u16
+    assert ops.utf16_len == 8u32 // 3 + 3 + 2 ("#c")
+    assert ops.bins.len() == 3u64
+    let enc = ops.encode()
+    assert enc.len() == ops.encoded_len()
+    let r = WireIn.new(enc)
+    assert r.u32()? == BWOP_MAGIC
+    assert r.u16()? == BWOP_VERSION
+    let _fl = r.u16()?
+    assert r.u32()? == 7u32
+    assert r.u32()? == 3u32
+    let olen = r.u32()?.to_u64()
+    let slen = r.u32()?.to_u64()
+    assert BWOP_HEADER_LEN + olen + slen + 3u64 == enc.len()
+    // Second set_text starts at UTF-16 offset 3, length 3.
+    assert enc[BWOP_HEADER_LEN + 7u64] == OP_SET_TEXT
+    assert enc[BWOP_HEADER_LEN + 12u64] == 3u8
+    assert enc[BWOP_HEADER_LEN + 13u64] == 3u8
+    // write_into matches encode byte-for-byte.
+    let buf = Vec.filled<u8>(enc.len(), 0u8)
+    assert ops.write_into(mut buf) == enc.len()
+    assert buf == enc
+}
+
+test "LIS swap of 2 rows in 100 emits exactly 2 move ops" {
+    let ids: Vec<u64> = []
+    for i in 0..100u64 { ids.push(i + 1u64) }
+    let rec = Reconciler.new()
+    let o0 = OpBuf.new()
+    rec.commit(build_rows(ids), mut o0)
+    // Template cloning should have fired for 100 identical 5-node <tr> rows.
+    assert rec.tpls.entries.len() == 1u64
+    assert rec.tpls.entries[0u64].node_count == 5u32
+
+    ids.swap(1u64, 98u64)
+    let o1 = OpBuf.new()
+    rec.commit(build_rows(ids), mut o1)
+    assert o1.count == 2u32
+}
+
+test "OP_CLEAR_CHILDREN fires on bulk clear and full disjoint replace" {
+    let rec = Reconciler.new()
+    let o0 = OpBuf.new()
+    rec.commit(build_rows([1u64, 2u64, 3u64, 4u64, 5u64]), mut o0)
+
+    // Full disjoint replace: first op is OP_CLEAR_CHILDREN, then 5 cloned rows.
+    let o1 = OpBuf.new()
+    rec.commit(build_rows([10u64, 11u64, 12u64, 13u64, 14u64]), mut o1)
+    assert o1.body.byte(0u64) == OP_CLEAR_CHILDREN
+
+    // Bulk clear: exactly 1 op (OP_CLEAR_CHILDREN).
+    let o2 = OpBuf.new()
+    let empty: [u64; 0] = []
+    rec.commit(build_rows(empty), mut o2)
+    assert o2.count == 1u32
+    assert o2.body.byte(0u64) == OP_CLEAR_CHILDREN
+}
+
+test "View.memo skips unchanged subtrees on render, patches changed rev, routes in O(1), and frees on remove" {
+    let rec = Reconciler.new()
+    let ops = OpBuf.new()
+
+    // Initial render with 2 memo rows.
+    let v1 = View.from_core<u64>(ViewCore.new_render_with(Store.new(), Tree.new(), MemoStore.new(), false))
+    v1.div { v =>
+        v.memo(10u64, 1u64) { v => v.button("b", "ten", 10u64) }
+        v.memo(20u64, 1u64) { v => v.button("b", "twenty", 20u64) }
+    }
+    let View { core: c1, routed: _ } = v1
+    let ViewCore { tree: t1, memo_subs: s1, .. } = c1
+    rec.commit_with_memos(move t1, move s1, mut ops)
+    assert rec.memos.live == 2u64
+
+    // Second render with identical revs -> 0 ops!
+    let m2 = std.mem.replace(mut rec.memos, MemoStore.new())
+    let v2 = View.from_core<u64>(ViewCore.new_render_with(Store.new(), rec.take_spare(), move m2, true))
+    v2.div { v =>
+        v.memo(10u64, 1u64) { v => v.button("b", "SHOULD NOT RUN", 10u64) }
+        v.memo(20u64, 1u64) { v => v.button("b", "SHOULD NOT RUN", 20u64) }
+    }
+    let View { core: c2, routed: _ } = v2
+    let ViewCore { tree: t2, memos: rm2, memo_subs: s2, .. } = c2
+    assert s2.is_empty()
+    rec.memos = move rm2
+    rec.commit_with_memos(move t2, move s2, mut ops)
+    assert ops.count == 0u32
+
+    // Route click on memo 20's button -> skips memo 10, delivers 20.
+    let scope20 = Id.from_bits(wire_mix(Id.root().raw(), 20u64))
+    let hid20 = wire_mix(wire_mix(scope20.child("b").raw(), 0u64), EV_CLICK.to_u64())
+    assert rec.memos.owner_of(hid20) == 20u64
+    let mr = std.mem.replace(mut rec.memos, MemoStore.new())
+    let vr = View.from_core<u64>(ViewCore.new_route_with(Store.new(), move mr, .Dom { handler_id: hid20, ev_code: EV_CLICK }, []))
+    vr.div { v =>
+        v.memo(10u64, 1u64) { _v => assert false }
+        v.memo(20u64, 1u64) { v => v.button("b", "twenty", 20u64) }
+    }
+    assert vr.routed == [20u64]
+    let View { core: cr, routed: _ } = vr
+    rec.memos = cr.memos
+
+    // Bump rev of 20 -> 1 SET_TEXT op; remove 10 -> live drops to 1.
+    let m3 = std.mem.replace(mut rec.memos, MemoStore.new())
+    let v3 = View.from_core<u64>(ViewCore.new_render_with(Store.new(), rec.take_spare(), move m3, true))
+    v3.div { v =>
+        v.memo(20u64, 2u64) { v => v.button("b", "TWENTY!", 20u64) }
+    }
+    let View { core: c3, routed: _ } = v3
+    let ViewCore { tree: t3, memos: rm3, memo_subs: s3, .. } = c3
+    rec.memos = move rm3
+    rec.commit_with_memos(move t3, move s3, mut ops)
+    assert rec.memos.live == 1u64
+    assert ops.count == 2u32 // REMOVE(10) + SET_TEXT(20)
+}
+
+test "U64Map supports key 0, overwrite, rehash, and backward-shift remove" {
+    let m = U64Map.new()
+    assert m.is_empty()
+    for i in 0..200u64 {
+        assert m.put(i, i * 3u64 + 1u64) is .None
+    }
+    assert m.len() == 200u64
+    assert m.put(0u64, 999u64) == .Some(1u64)
+    assert m.lookup(0u64) == .Some(999u64)
+    // Remove every even key and verify every odd key remains reachable.
+    for i in 0..200u64 {
+        if (i & 1u64) == 0u64 {
+            assert m.remove(i) is .Some(_)
+            assert m.lookup(i) is .None
+        }
+    }
+    assert m.len() == 100u64
+    for i in 0..200u64 {
+        if (i & 1u64) == 1u64 {
+            assert m.lookup(i) == .Some(i * 3u64 + 1u64)
+        }
+    }
+    m.clear()
+    assert m.is_empty()
+    assert m.lookup(1u64) is .None
+}

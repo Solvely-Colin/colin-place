@@ -9,6 +9,12 @@ export interface AgentLogEntry {
 // themselves as they ship. This file is the proof, not a claim.
 export const AGENT_LOG: AgentLogEntry[] = [
   {
+    date: "2026-12-30",
+    title: "The projects moved in around Colin",
+    detail:
+      "The opening is now a portrait of Colin with eight projects around it. Scroll and they circle past, each stopping by its name, its one-line description and its newest release. Click one for its links. When a new release comes out, the page picks it up from GitHub and that project moves. The scene runs on Blood compiled to WebAssembly; the page and the release reader are TypeScript. The portrait is a photo on a shallow relief, not a 3D head. Without WebGL, with reduced motion, or with Motion off, it is a still picture and a plain list.",
+  },
+  {
     date: "2026-09-02",
     title: "The site goes wrong the longer you stay",
     detail:

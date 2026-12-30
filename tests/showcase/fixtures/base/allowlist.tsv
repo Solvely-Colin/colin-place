@@ -1,0 +1,13 @@
+# showcase-feed allowlist (curated; public repos only)
+# columns: id	name	repo	kind	tagline	status	home_url	slot	tagline_source
+# taglines are quoted from each repo's public README.md; source notes record repo/blob sha (fetched 2026-12-29).
+# status is the fallback when no non-draft GitHub release is selected; release status overrides it.
+# home_url '-' means null.
+blooddrop	BloodDrop	Solvely-Colin/blooddrop	creator	Move files directly between two browsers, or send them from a phone to a Linux inbox.	experimental	https://blooddrop.app	0	https://github.com/Solvely-Colin/blooddrop/blob/88b5310494842f718ac536b6126148827eb268c0/README.md (blob sha 88b5310..., fetched 2026-12-29)
+clawdeck	ClawDeck	Solvely-Colin/clawdeck	creator	A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.	experimental	-	1	https://github.com/Solvely-Colin/clawdeck/blob/d2da0ffa0382b785ea09fd676017fe8b9eed95bc/README.md (blob sha d2da0ff..., fetched 2026-12-29)
+aidnd-blood	The Brass Lantern	Solvely-Colin/aidnd-blood	creator	A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.	experimental	https://solvely.net	2	https://github.com/Solvely-Colin/aidnd-blood/blob/3cd6bb2e014d483ce34afc0ec587c20cd730c5fd/README.md (blob sha 3cd6bb2..., fetched 2026-12-29)
+clawos	ClawOS	Solvely-Colin/ClawOS	creator	An experimental Arch-based OS with OpenClaw as its primary agent interface.	unreleased	-	3	https://github.com/Solvely-Colin/ClawOS/blob/16d24ef5c24d65ccf217e344e18432c6b9988646/README.md (blob sha 16d24ef..., fetched 2026-12-29)
+tidebroker	Tidebroker	Solvelyllc/Tidebroker	creator	Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.	released	-	4	https://github.com/Solvelyllc/Tidebroker/blob/bc5f86ee99fccdf90f4d2fbb4b248d49b0507e13/README.md (blob sha bc5f86e..., fetched 2026-12-29)
+quorum	Quorum	Solvely-Colin/Quorum	creator	Multi-AI deliberation framework — diverge, challenge, converge.	released	-	5	https://github.com/Solvely-Colin/Quorum/blob/f8613df9f274f6e9a63c3af3e570767ae0d54c2c/README.md (blob sha f8613df..., fetched 2026-12-29)
+specit	SpecIt	Solvely-Colin/SpecIt	creator	One interview. One spec. Every AI tool.	released	https://www.npmjs.com/package/specit-cli	6	https://github.com/Solvely-Colin/SpecIt/blob/f7d754af7b4712d644adc02537ad7f39c102331a/README.md (blob sha f7d754a..., fetched 2026-12-29)
+openclaw	OpenClaw	openclaw/openclaw	maintainer	Your assistant, on your devices, in your chats.	ongoing	https://openclaw.ai	7	https://github.com/openclaw/openclaw/blob/263de0e0c59d978dfaaaa038ce39649c8ec71ac2/README.md (blob sha 263de0e..., fetched 2026-12-29)

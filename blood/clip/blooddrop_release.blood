@@ -1,0 +1,185 @@
+/// BloodDrop hands over a parcel: a silent 3 s clip that plays once and ends on its poster.
+/// The model is blooddrop-parts.glb, exported by blooddrop_parts.js in Baku. Units are metres.
+/// It starts and ends in the pose BloodDrop has on the page, so poster and video join cleanly.
+namespace bloodshot.blooddrop_release
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv const GLB: str = "target/clip/blooddrop-parts.glb"
+priv const LENGTH_MS: u64 = 3000
+
+@derive(Copy)
+priv struct Look {
+    key: f32
+    rim: f32
+    fill: f32
+    wall: f32
+    dome: f32
+    exposure: f32
+    contrast: f32
+    density: f32
+}
+
+pub struct Studio {
+    priv parts: Vec<bloodshot.GlbInstance3D>
+    priv panel: bloodshot.MeshId
+    priv look: Look
+}
+
+/// 0 to 1 with no speed or acceleration at either end.
+priv fn ease(t: f32, a: f32, b: f32) -> f32 {
+    if t <= a { return 0.0f32 }
+    if t >= b { return 1.0f32 }
+    let x = (t - a) / (b - a)
+    x * x * x * (x * (x * 6.0f32 - 15.0f32) + 10.0f32)
+}
+
+/// The last tenth of the reach comes slowly, so the held pose never freezes.
+priv fn creep(t: f32) -> f32 { 0.10f32 * ease(t, 0.72f32, 1.90f32) }
+
+/// One gesture: draw back a little, reach out, hold, come home a touch past rest, rest.
+/// Exactly 0 at both ends of the clip.
+priv fn reach(t: f32) -> f32 {
+    let back = -0.16f32 * (ease(t, 0.10f32, 0.46f32) - ease(t, 0.46f32, 0.80f32))
+    let out = 0.90f32 * ease(t, 0.42f32, 1.02f32) + creep(t) - ease(t, 1.62f32, 2.36f32)
+    let past = -0.07f32 * (ease(t, 2.00f32, 2.36f32) - ease(t, 2.36f32, 2.80f32))
+    back + out + past
+}
+
+/// The pose on the page: turned 10 degrees and tipped 4.
+priv fn stance(t: f32) -> bloodshot.Transform3D {
+    let r = reach(t)
+    let hips = v(0.0, -0.030, 0.0)
+    let lean = bloodshot.Transform3D.at(hips.add(v(0.0, -0.004f32 * r, 0.020f32 * r)))
+        .compose(bloodshot.Transform3D {}.pitch(0.20f32 * r))
+        .compose(bloodshot.Transform3D.at(hips.mul(-1.0)))
+    bloodshot.Transform3D {}.yaw(0.17453f32).rotated_about(v(0.0, 0.0, 1.0), 0.06981f32).compose(lean)
+}
+
+/// The parcel travels out from the chest, just behind the body. It never goes back past rest,
+/// where the paper would cut into the belly.
+priv fn parcel_offset(t: f32) -> bloodshot.V3 {
+    let r = 0.90f32 * ease(t, 0.50f32, 1.12f32) + creep(t) - ease(t, 1.66f32, 2.46f32)
+    v(0.0, 0.013f32 * r, 0.048f32 * r)
+}
+
+/// An arm is fixed at the shoulder and follows the glove at the wrist.
+priv fn arm(o: bloodshot.V3) -> bloodshot.Transform3D {
+    let shoulder = -0.0124f32
+    let span = 0.0465f32 + 0.0124f32
+    let k = o.mul(1.0f32 / span)
+    bloodshot.Transform3D { z: v(k.x, k.y, 1.0f32 + k.z), origin: k.mul(-shoulder) }
+}
+
+/// Legs hang from the hips and trail the lean.
+priv fn leg(t: f32, side: f32) -> bloodshot.Transform3D {
+    let r = reach(t - 0.10f32)
+    let hip = v(0.012f32 * side, -0.036, -0.009)
+    bloodshot.Transform3D.at(hip)
+        .compose(bloodshot.Transform3D {}.pitch((0.20f32 + 0.05f32 * side) * r))
+        .compose(bloodshot.Transform3D.at(hip.mul(-1.0)))
+}
+
+priv fn local(name: str, t: f32) -> bloodshot.Transform3D {
+    if name == "parcel" { return bloodshot.Transform3D.at(parcel_offset(t)) }
+    if name == "arm_l" || name == "arm_r" { return arm(parcel_offset(t)) }
+    if name == "leg_l" { return leg(t, -1.0) }
+    if name == "leg_r" { return leg(t, 1.0) }
+    bloodshot.Transform3D {}
+}
+
+priv fn draw(room: Studio, mut s: bloodshot.Scene3D, t: f32, shutter: f32) {
+    let k = room.look
+    // Same direction as the page's camera, a little right and above, but nearer so the reach reads.
+    let aim = v(0.0, 0.0, 0.0)
+    let eye = v(0.0976, 0.0404, 0.9930).unit().mul(0.80)
+    let cam = bloodshot.Camera3D { eye, target: aim, fov_y_deg: 15.6, focus_distance: eye.length() }
+    s.begin_shutter(cam, cam, bloodshot.Trace3D {
+        spp: 256u32, bounces: 6u32, denoise_passes: 2u32, coverage_filter: 0.62
+        sample_key: .Some(191u64)
+        environment: v(0.55, 0.65, 0.85).mul(k.dome), exposure: k.exposure
+    })
+    let a = stance(t)
+    let b = stance(t + shutter)
+    for i in 0..room.parts.len() {
+        let p = room.parts[i]
+        s.moving_instance(p.part.mesh, a.compose(local(p.name, t)).compose(p.world),
+            b.compose(local(p.name, t + shutter)).compose(p.world), p.part.material)
+        s.set_instance_name(p.name)
+    }
+    // Painted slate wall, far enough back to stay soft, with one pool of light on it.
+    let up = v(0.0, 1.0, 0.0)
+    s.instance(room.panel, bloodshot.Transform3D { x: v(6.0, 0.0, 0.0), y: v(0.0, 6.0, 0.0), z: v(0.0, 0.0, 1.0), origin: v(0.0, 0.0, -1.2) },
+        bloodshot.Material3D { albedo: v(0.075, 0.100, 0.140), roughness: 0.95 })
+    s.area_light(room.panel, v(0.04, 0.16, -0.86), v(0.04, 0.0, -1.2), up, 0.10, 0.10, v(0.86, 0.93, 1.0).mul(k.wall))
+    // Large soft key from the upper right, cool rim from behind left, low fill.
+    s.area_light(room.panel, v(0.42, 0.74, 1.17), v(0.0, 0.01, 0.0), up, 0.72, 0.72, v(1.0, 0.955, 0.89).mul(k.key))
+    s.area_light(room.panel, v(-0.58, 0.45, -0.38), v(0.0, 0.0, 0.0), up, 0.29, 0.50, v(0.80, 0.89, 1.0).mul(k.rim))
+    s.area_light(room.panel, v(-0.47, -0.13, 0.90), v(0.0, 0.0, 0.0), up, 0.44, 0.44, v(0.82, 0.90, 1.0).mul(k.fill))
+}
+
+impl bloodshot.Painter for Studio {
+    fn draw(r: Studio, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("blooddrop release", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            draw(r, mut stage.scene3d, bloodshot.secs(sample.t_ns), stage.shutter_s)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: r.look.contrast, subtractive_sat: r.look.density, vignette: 0.30, bloom_threshold: 9.0
+            })
+        }
+    }
+}
+
+priv const LOOK: Look = Look {
+    key: 12.0, rim: 4.4, fill: 1.0, wall: 0.9, dome: 0.022
+    exposure: 1.0, contrast: 1.16, density: 0.08
+}
+
+priv fn film(look: Look) -> bloodshot.Scene<Studio> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let bytes = try { std.sys.Fs.read(GLB)? } catch {
+        std.sys.IoError { kind, .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "cannot read '${GLB}': ${kind}")
+    }
+    let parts = g.glb_scene(bytes.view_of())?
+    let panel = g.add(bloodshot.Mesh3D.panel())
+    let room = Studio { parts, panel, look }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Rest")
+    seq.seek(bloodshot.ms(1020))
+    let _ = seq.beat("Out")
+    seq.seek(bloodshot.ms(LENGTH_MS))
+    let _ = seq.beat("Poster")
+    bloodshot.Scene<Studio> {
+        title: "BloodDrop release"
+        duration_ns: bloodshot.ms(LENGTH_MS)
+        rig: move room
+        geometry: move g
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(720u32), height_px: bloodshot.EvenPx(540u32), fps: bloodshot.Fps(30u32), scale: .OneX
+            shutter_samples: bloodshot.SubSamples(1u8), shutter_deg: bloodshot.ShutterDeg(180u16)
+            ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        tl: seq.compile_timeline()?
+        audio: []
+    }
+}
+
+priv fn build(look: Look) -> Result<bloodshot.Scene<Studio>, bloodshot.Error> needs { std.sys.Fs } {
+    try { .Ok(film(look)?) } catch { e => .Err(e) }
+}
+
+priv fn run() -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    match build(LOOK) {
+        .Ok(scene) => bloodshot.run_cli(scene)
+        .Err(e) => {
+            std.sys.Stdio.eprintln("blooddrop_release: ${e.detail}")
+            1u8
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { run() }
+}

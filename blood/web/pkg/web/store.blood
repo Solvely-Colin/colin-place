@@ -1,0 +1,398 @@
+/// Persistent per-island `Store` (locals, loads, indexed springs, presence lists, and
+/// active subscriptions). Contains zero `fn` pointers so `InstanceTable` stays `std.Storable`.
+namespace web
+
+pub struct LocalSlot {
+    pub id: u64
+    pub schema: u64
+    pub bytes: Vec<u8>
+    pub seen: bool
+}
+
+pub struct LoadSlot {
+    pub key: str
+    pub url: str
+    pub schema: u64
+    pub has_value: bool
+    pub json: str
+    pub error: Option<FetchErr>
+    pub loading: bool
+    pub seeded: bool
+    pub fresh: bool
+    pub requested_url: str
+    pub force_refresh: bool
+    pub seen: bool
+}
+
+pub struct SpringSlot {
+    pub id: u64
+    pub val: motion.Value
+    pub spring: motion.Spring
+    pub spring_neg: motion.Spring
+    pub lane: Lane
+    pub delay_s: f32
+    pub is_presence: bool
+    pub initialized: bool
+    pub dirty: bool
+    pub seen: bool
+}
+
+pub struct PresenceItem {
+    pub key: str
+    pub schema: u64
+    pub bytes: Vec<u8>
+    pub alive: bool
+    pub order: u64
+}
+
+pub struct PresenceList {
+    pub id: u64
+    pub items: Vec<PresenceItem>
+    pub seen: bool
+}
+
+@derive(Copy, Eq, Show)
+pub struct AimReq {
+    pub spring_id: u64
+    pub target_key: u64
+    pub container_key: u64
+    pub edge: u8
+}
+
+@derive(Eq, Show)
+pub struct SseDecl {
+    pub key: str
+    pub url: str
+    pub events: Vec<str>
+}
+
+@derive(Eq, Show)
+pub struct TimerDecl {
+    pub key: str
+    pub ms: u32
+}
+
+@derive(Eq, Show)
+pub struct ShortcutDecl {
+    pub id: str
+    pub key: str
+    pub flags: u8
+}
+
+pub struct HostCmd {
+    pub kind: u8 // 1=fetch, 2=abort, 3=focus, 4=navigate
+    pub key: str
+    pub method: str
+    pub url: str
+    pub content_type: str
+    pub body: Vec<u8>
+    pub headers: Vec<(str, str)> = []
+    pub id: u64
+    pub flag: bool
+}
+
+/// Persistent per-island state owned by the runtime (no `fn` pointers, `std.Storable`).
+pub struct Store {
+    pub locals: Vec<LocalSlot>
+    pub loads: Vec<LoadSlot>
+    pub springs: Vec<SpringSlot>
+    pub spring_idx: U64Map
+    pub dirty_ids: Vec<u64>
+    pub active_sse: Vec<SseDecl>
+    pub active_timers: Vec<TimerDecl>
+    pub active_shortcuts: Vec<ShortcutDecl>
+    pub active_route: bool
+    pub presences: Vec<PresenceList>
+    pub hydrated: bool
+    pub reduced_motion: bool
+    pub reset_notes: Vec<str>
+}
+
+pub fn Store.new() -> Store {
+    Store {
+        locals: [],
+        loads: [],
+        springs: [],
+        spring_idx: U64Map.new(),
+        dirty_ids: [],
+        active_sse: [],
+        active_timers: [],
+        active_shortcuts: [],
+        active_route: false,
+        presences: [],
+        hydrated: false,
+        reduced_motion: false,
+        reset_notes: [],
+    }
+}
+
+pub fn Store.rebuild_spring_idx(mut s: Store) {
+    s.spring_idx.clear()
+    s.dirty_ids.clear()
+    for i in 0..s.springs.len() {
+        let id = s.springs[i].id
+        let _ = s.spring_idx.put(id, i)
+        if s.springs[i].dirty {
+            s.dirty_ids.push(id)
+        }
+    }
+}
+
+pub fn Store.mark_spring_dirty(mut s: Store, idx: u64) {
+    if !s.springs[idx].dirty {
+        s.springs[idx].dirty = true
+        s.dirty_ids.push(s.springs[idx].id)
+    }
+}
+
+pub fn Store.clear_dirty_springs(mut s: Store) {
+    if s.dirty_ids.is_empty() { return }
+    for i in 0..s.dirty_ids.len() {
+        if s.spring_idx.lookup(s.dirty_ids[i]) is .Some(idx) {
+            s.springs[idx].dirty = false
+        }
+    }
+    s.dirty_ids.clear()
+}
+
+pub fn Store.is_spring_dirty(s: Store, id: u64) -> bool {
+    if id == 0u64 || s.dirty_ids.is_empty() { return false }
+    if s.dirty_ids.len() <= 4u64 {
+        for i in 0..s.dirty_ids.len() {
+            if s.dirty_ids[i] == id { return true }
+        }
+        return false
+    }
+    match s.spring_idx.lookup(id) {
+        .Some(idx) => s.springs[idx].dirty,
+        .None => false,
+    }
+}
+
+pub fn Store.num_is_dirty(s: Store, n: Num) -> bool {
+    if s.dirty_ids.is_empty() { return false }
+    if n.spring_id != 0u64 && s.is_spring_dirty(n.spring_id) { return true }
+    for i in 0..n.extra.len() {
+        if s.is_spring_dirty(n.extra[i].spring_id) { return true }
+    }
+    false
+}
+
+pub fn Store.begin_render(mut s: Store) {
+    for i in 0..s.locals.len() { s.locals[i].seen = false }
+    for i in 0..s.loads.len() { s.loads[i].seen = false }
+    for i in 0..s.springs.len() { s.springs[i].seen = false }
+    for i in 0..s.presences.len() { s.presences[i].seen = false }
+}
+
+/// Compacts unseen slots in place without reallocating when all slots remain live.
+pub fn Store.sweep(mut s: Store) {
+    s.locals.retain({ item => item.seen })
+    s.loads.retain({ item => item.seen })
+    s.presences.retain({ item => item.seen })
+
+    let any_dead = for i in 0..s.springs.len() {
+        if !s.springs[i].seen { break true }
+    } else { false }
+    if any_dead {
+        s.springs.retain({ item => item.seen })
+        s.rebuild_spring_idx()
+    }
+}
+
+pub fn Store.get_local_bytes(mut s: Store, id: u64, schema: u64) -> Option<Vec<u8>> {
+    for i in 0..s.locals.len() {
+        if s.locals[i].id == id {
+            s.locals[i].seen = true
+            if s.locals[i].schema == schema {
+                return .Some(s.locals[i].bytes.clone())
+            }
+            return .None
+        }
+    }
+    .None
+}
+
+pub fn Store.set_local_bytes(mut s: Store, id: u64, schema: u64, move bytes: Vec<u8>) {
+    for i in 0..s.locals.len() {
+        if s.locals[i].id == id {
+            s.locals[i].schema = schema
+            s.locals[i].bytes = move bytes
+            s.locals[i].seen = true
+            return
+        }
+    }
+    s.locals.push(LocalSlot { id, schema, bytes: move bytes, seen: true })
+}
+
+pub fn Store.mark_refresh(mut s: Store, key: str) {
+    for i in 0..s.loads.len() {
+        if s.loads[i].key == key {
+            s.loads[i].force_refresh = true
+            s.loads[i].loading = true
+            return
+        }
+    }
+}
+
+pub fn Store.touch_load(mut s: Store, key: str, url: str, schema: u64, seeded: bool, fresh: bool, is_ssr: bool) -> u64 {
+    for i in 0..s.loads.len() {
+        if s.loads[i].key == key {
+            s.loads[i].seen = true
+            if s.loads[i].schema != schema {
+                s.loads[i].schema = schema
+                s.loads[i].has_value = false
+                s.loads[i].json = ""
+                s.loads[i].error = .None
+                s.loads[i].requested_url = ""
+            }
+            if s.loads[i].url != url {
+                s.loads[i].url = url.clone()
+                if !is_ssr {
+                    s.loads[i].loading = true
+                }
+            }
+            s.loads[i].fresh = fresh
+            return i
+        }
+    }
+    let idx = s.loads.len()
+    let req_url = if seeded { url.clone() } else { "" }
+    s.loads.push(LoadSlot {
+        key: key.clone(),
+        url: url.clone(),
+        schema,
+        has_value: false,
+        json: "",
+        error: .None,
+        loading: !seeded && !is_ssr,
+        seeded,
+        fresh,
+        requested_url: req_url,
+        force_refresh: false,
+        seen: true,
+    })
+    idx
+}
+
+pub fn Store.finish_load(mut s: Store, key: str, ok: bool, status: u16, body: str) -> bool {
+    for i in 0..s.loads.len() {
+        if s.loads[i].key == key {
+            s.loads[i].loading = false
+            if ok && status >= 200u16 && status < 300u16 {
+                s.loads[i].has_value = true
+                s.loads[i].json = body.clone()
+                s.loads[i].error = .None
+            } else if ok {
+                s.loads[i].error = .Some(.Status(status, body.clone()))
+            } else {
+                s.loads[i].error = .Some(.Offline)
+            }
+            return true
+        }
+    }
+    false
+}
+
+pub fn Store.touch_spring(
+    mut s: Store,
+    id: u64,
+    to: f32,
+    sp: motion.Spring,
+    lane: Lane,
+    from: Option<f32>,
+    is_follow: bool,
+    delay_s: f32 = 0.0,
+    is_presence: bool = false,
+) {
+    let snap = s.reduced_motion && (lane is .Geometry)
+    if s.spring_idx.lookup(id) is .Some(i) {
+        s.springs[i].seen = true
+        s.springs[i].spring = sp
+        s.springs[i].spring_neg = sp
+        s.springs[i].lane = lane
+        s.springs[i].is_presence = is_presence
+        if !is_follow {
+            let was_init = s.springs[i].initialized
+            let prev_x = s.springs[i].val.x
+            if snap {
+                s.springs[i].val = motion.rest(to)
+                s.springs[i].delay_s = 0.0
+                if !was_init || prev_x != to { s.mark_spring_dirty(i) }
+            } else if s.springs[i].val.to != to {
+                motion.retarget(mut s.springs[i].val, to)
+                s.springs[i].delay_s = 0.0
+                if !was_init { s.mark_spring_dirty(i) }
+            }
+            s.springs[i].initialized = true
+        }
+        return
+    }
+    let start = match from {
+        .Some(f) => f,
+        .None => to,
+    }
+    let val = if is_follow {
+        motion.rest(0.0)
+    } else if snap {
+        motion.rest(to)
+    } else {
+        let m = motion.rest(start)
+        motion.retarget(mut m, to)
+        m
+    }
+    let d = if snap || is_follow || start == to { 0.0 } else { delay_s }
+    let idx = s.springs.len()
+    let init = !is_follow
+    s.springs.push(SpringSlot {
+        id,
+        val,
+        spring: sp,
+        spring_neg: sp,
+        lane,
+        delay_s: d,
+        is_presence,
+        initialized: init,
+        dirty: init,
+        seen: true,
+    })
+    let _ = s.spring_idx.put(id, idx)
+    if init { s.dirty_ids.push(id) }
+}
+
+/// Sets directional springs for a `v.follow` slot (`enter` for `val >= x`, `exit` for `val < x`).
+pub fn Store.set_follow_token(mut s: Store, id: u64, tok: motion.Token) {
+    if s.spring_idx.lookup(id) is .Some(i) {
+        s.springs[i].spring = tok.enter
+        s.springs[i].spring_neg = tok.exit
+    }
+}
+
+priv fn lookup_spring_x(s: Store, id: u64) -> Option<f32> {
+    let .Some(i) = s.spring_idx.lookup(id) else { return .None }
+    if !s.springs[i].initialized { return .None }
+    .Some(s.springs[i].val.x)
+}
+
+pub fn Store.spring_value(s: Store, n: Num) -> Option<f32> {
+    let acc = n.offset
+    if n.spring_id != 0u64 {
+        let .Some(x) = lookup_spring_x(s, n.spring_id) else { return .None }
+        acc += x * n.scale
+    }
+    for i in 0..n.extra.len() {
+        let t = n.extra[i]
+        let .Some(x) = lookup_spring_x(s, t.spring_id) else { return .None }
+        acc += x * t.scale
+    }
+    .Some(acc)
+}
+
+pub fn Store.any_moving(s: Store) -> bool {
+    for i in 0..s.springs.len() {
+        if s.springs[i].initialized && (s.springs[i].delay_s > 0.0 || motion.moving(s.springs[i].val)) {
+            return true
+        }
+    }
+    false
+}

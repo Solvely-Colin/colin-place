@@ -148,43 +148,6 @@ body {
   100% { box-shadow: 0 0 0 0 rgba(43, 69, 255, 0); }
 }
 
-/* Intro curtain: draws the ∞, then lifts. CSS only. */
-.intro {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-ground);
-  animation: intro-lift 0.7s cubic-bezier(0.76, 0, 0.24, 1) 1.3s forwards;
-}
-.intro-path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: intro-draw 1s var(--ease-out-expo) forwards;
-}
-.intro-word {
-  opacity: 0;
-  transform: translateY(6px);
-  animation: intro-word 0.5s var(--ease-out-expo) 0.5s forwards;
-}
-@keyframes intro-draw {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes intro-word {
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes intro-lift {
-  to { transform: translateY(-100%); visibility: hidden; }
-}
-html.intro-seen .intro {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .intro { display: none; }
-}
-
 /* ------------------------------------------------------------------ */
 /*  The wrongness. html[data-band] goes 0..4 as sanity falls.          */
 /* ------------------------------------------------------------------ */
@@ -198,7 +161,7 @@ html {
 html {
   --wr-sat: 1; --wr-blackout: 0;
 }
-html[data-band="2"] main, html[data-band="3"] main, html[data-band="4"] main {
+html[data-band="2"] .wr, html[data-band="3"] .wr, html[data-band="4"] .wr {
   transform: translate(var(--wr-dx), var(--wr-dy)) scale(var(--wr-scale)) rotate(var(--wr-rot));
   filter: hue-rotate(var(--wr-hue)) invert(var(--wr-invert)) saturate(var(--wr-sat));
   transform-origin: 50% 40%;

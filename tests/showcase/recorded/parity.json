@@ -1,0 +1,3650 @@
+{
+ "blood_reader_commit": "af08fd0",
+ "scenarios": [
+  {
+   "name": "base",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "new-release",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "new-release",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1002,
+        "tag": "v0.30.0-rc.1",
+        "name": "BloodDrop Community 0.30.0 RC",
+        "published_at": "2026-12-27T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.30.0-rc.1",
+        "prerelease": true
+       },
+       "previous_tag": "v0.29.0",
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "repeat-refresh",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "new-release",
+    "files": []
+   },
+   "prev": {
+    "kind": "scenario",
+    "name": "new-release"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1002,
+        "tag": "v0.30.0-rc.1",
+        "name": "BloodDrop Community 0.30.0 RC",
+        "published_at": "2026-12-27T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.30.0-rc.1",
+        "prerelease": true
+       },
+       "previous_tag": "v0.29.0",
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "failed-refresh",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": false,
+    "override": "failed-refresh",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "blooddrop: repo metadata for blooddrop is malformed JSON",
+    "failed_repo": "blooddrop"
+   }
+  },
+  {
+   "name": "partial-failure",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "partial-failure",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "clawdeck: repo metadata for clawdeck is malformed JSON",
+    "failed_repo": "clawdeck"
+   }
+  },
+  {
+   "name": "duplicate-releases",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "duplicate-releases",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "conflicting-duplicates",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "conflicting-duplicates",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "blooddrop: conflicting duplicate release id 1001 for blooddrop",
+    "failed_repo": "blooddrop"
+   }
+  },
+  {
+   "name": "exclusions",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "exclusions",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [
+     {
+      "id": "clawdeck",
+      "reason": "private repo"
+     }
+    ],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "renamed-exclusion",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "renamed-exclusion",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [
+     {
+      "id": "quorum",
+      "reason": "renamed to someone/else"
+     }
+    ],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "outage-guard",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "outage-guard",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "outage guard: 2 projects excluded in one refresh (max 1)",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "archived",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "archived",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": true,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "malformed-json",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "malformed-json",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "blooddrop: repo metadata for blooddrop is malformed JSON",
+    "failed_repo": "blooddrop"
+   }
+  },
+  {
+   "name": "future-release",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "future-release",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "traversal-url",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "traversal-url",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "blooddrop: release URL mismatch for Solvely-Colin/blooddrop tag v0.29.0: expected https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+    "failed_repo": "blooddrop"
+   }
+  },
+  {
+   "name": "ninth-project",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "overrides/ninth-project/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "ninth-project",
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "newproject",
+       "name": "New Project",
+       "repo": "Solvely-Colin/newproject",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A test project for generic layout.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/newproject",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 8,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 16.0,
+        "height": 0.25,
+        "scale": 1.25
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "release-swap-before",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "none"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1001,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-10T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "release-swap-after",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": "new-release",
+    "files": []
+   },
+   "prev": {
+    "kind": "scenario",
+    "name": "release-swap-before"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T12:00:00Z",
+     "refreshed_at": "2026-12-29T12:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 1002,
+        "tag": "v0.30.0-rc.1",
+        "name": "BloodDrop Community 0.30.0 RC",
+        "published_at": "2026-12-27T12:00:00Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.30.0-rc.1",
+        "prerelease": true
+       },
+       "previous_tag": "v0.29.0",
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "real-before",
+   "now": "2026-12-29T20:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": [
+     {
+      "target": "blooddrop.repo.json",
+      "source": "real/raw/blooddrop.repo.json"
+     },
+     {
+      "target": "blooddrop.releases.json",
+      "source": "real/raw-derived-before/blooddrop.releases.json"
+     }
+    ]
+   },
+   "prev": {
+    "kind": "none"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T20:00:00Z",
+     "refreshed_at": "2026-12-29T20:00:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 502896920,
+        "tag": "v0.28.0",
+        "name": "BloodDrop Community 0.28.0",
+        "published_at": "2026-12-29T19:19:54Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.28.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "real-after",
+   "now": "2026-12-29T21:30:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": [
+     {
+      "target": "blooddrop.repo.json",
+      "source": "real/raw/blooddrop.repo.json"
+     },
+     {
+      "target": "blooddrop.releases.json",
+      "source": "real/raw/blooddrop.releases.json"
+     }
+    ]
+   },
+   "prev": {
+    "kind": "scenario",
+    "name": "real-before"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T21:30:00Z",
+     "refreshed_at": "2026-12-29T21:30:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 503010152,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-29T20:51:08Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": "v0.28.0",
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "real-first",
+   "now": "2026-12-29T21:30:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": [
+     {
+      "target": "blooddrop.repo.json",
+      "source": "real/raw/blooddrop.repo.json"
+     },
+     {
+      "target": "blooddrop.releases.json",
+      "source": "real/raw/blooddrop.releases.json"
+     }
+    ]
+   },
+   "prev": {
+    "kind": "none"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T21:30:00Z",
+     "refreshed_at": "2026-12-29T21:30:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 503010152,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-29T20:51:08Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "real-repeat",
+   "now": "2026-12-29T21:30:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": [
+     {
+      "target": "blooddrop.repo.json",
+      "source": "real/raw/blooddrop.repo.json"
+     },
+     {
+      "target": "blooddrop.releases.json",
+      "source": "real/raw/blooddrop.releases.json"
+     }
+    ]
+   },
+   "prev": {
+    "kind": "scenario",
+    "name": "real-after"
+   },
+   "outcome": {
+    "ok": true,
+    "excluded": [],
+    "showcase": {
+     "schema": 1,
+     "generated_at": "2026-12-29T21:30:00Z",
+     "refreshed_at": "2026-12-29T21:30:00Z",
+     "stale": false,
+     "stale_reason": null,
+     "projects": [
+      {
+       "id": "blooddrop",
+       "name": "BloodDrop",
+       "repo": "Solvely-Colin/blooddrop",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Move files directly between two browsers, or send them from a phone to a Linux inbox.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/blooddrop",
+       "home_url": "https://blooddrop.app",
+       "release": {
+        "id": 503010152,
+        "tag": "v0.29.0",
+        "name": "BloodDrop Community 0.29.0",
+        "published_at": "2026-12-29T20:51:08Z",
+        "url": "https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+        "prerelease": false
+       },
+       "previous_tag": "v0.28.0",
+       "highlight": "new",
+       "slot": 0,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 0.0,
+        "height": -0.5,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "clawdeck",
+       "name": "ClawDeck",
+       "repo": "Solvely-Colin/clawdeck",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A focused pocket device for your OpenClaw gateway, built for the LilyGO T-Deck Plus.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/clawdeck",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 1,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 137.0,
+        "height": -0.25,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "aidnd-blood",
+       "name": "The Brass Lantern",
+       "repo": "Solvely-Colin/aidnd-blood",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "A deterministic RPG rules engine written in Blood 0.0.25 and compiled to zero-import WASM.",
+       "status": "experimental",
+       "source_url": "https://github.com/Solvely-Colin/aidnd-blood",
+       "home_url": "https://solvely.net",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 2,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 274.0,
+        "height": 0.0,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "clawos",
+       "name": "ClawOS",
+       "repo": "Solvely-Colin/ClawOS",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "An experimental Arch-based OS with OpenClaw as its primary agent interface.",
+       "status": "unreleased",
+       "source_url": "https://github.com/Solvely-Colin/ClawOS",
+       "home_url": null,
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 3,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 51.0,
+        "height": 0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "tidebroker",
+       "name": "Tidebroker",
+       "repo": "Solvelyllc/Tidebroker",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Tidebroker connects OpenClaw to user-owned provider accounts without exposing credentials to the model.",
+       "status": "released",
+       "source_url": "https://github.com/Solvelyllc/Tidebroker",
+       "home_url": null,
+       "release": {
+        "id": 1101,
+        "tag": "v1.1.4",
+        "name": "Tidebroker v1.1.4",
+        "published_at": "2026-08-17T21:11:40Z",
+        "url": "https://github.com/Solvelyllc/Tidebroker/releases/tag/v1.1.4",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 4,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 188.0,
+        "height": 0.5,
+        "scale": 1.125
+       }
+      },
+      {
+       "id": "quorum",
+       "name": "Quorum",
+       "repo": "Solvely-Colin/Quorum",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "Multi-AI deliberation framework — diverge, challenge, converge.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/Quorum",
+       "home_url": null,
+       "release": {
+        "id": 1201,
+        "tag": "v0.2.0",
+        "name": "Quorum 0.2.0",
+        "published_at": "2026-11-01T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/Quorum/releases/tag/v0.2.0",
+        "prerelease": false
+       },
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 5,
+       "orbit": {
+        "ring": 2,
+        "angle_deg": 325.0,
+        "height": -0.5,
+        "scale": 1.25
+       }
+      },
+      {
+       "id": "specit",
+       "name": "SpecIt",
+       "repo": "Solvely-Colin/SpecIt",
+       "kind": "creator",
+       "archived": false,
+       "tagline": "One interview. One spec. Every AI tool.",
+       "status": "released",
+       "source_url": "https://github.com/Solvely-Colin/SpecIt",
+       "home_url": "https://www.npmjs.com/package/specit-cli",
+       "release": {
+        "id": 1301,
+        "tag": "v1.0.0",
+        "name": "SpecIt 1.0.0 RC",
+        "published_at": "2026-12-15T00:00:00Z",
+        "url": "https://github.com/Solvely-Colin/SpecIt/releases/tag/v1.0.0",
+        "prerelease": true
+       },
+       "previous_tag": null,
+       "highlight": "recent",
+       "slot": 6,
+       "orbit": {
+        "ring": 0,
+        "angle_deg": 102.0,
+        "height": -0.25,
+        "scale": 1.0
+       }
+      },
+      {
+       "id": "openclaw",
+       "name": "OpenClaw",
+       "repo": "openclaw/openclaw",
+       "kind": "maintainer",
+       "archived": false,
+       "tagline": "Your assistant, on your devices, in your chats.",
+       "status": "ongoing",
+       "source_url": "https://github.com/openclaw/openclaw",
+       "home_url": "https://openclaw.ai",
+       "release": null,
+       "previous_tag": null,
+       "highlight": "none",
+       "slot": 7,
+       "orbit": {
+        "ring": 1,
+        "angle_deg": 239.0,
+        "height": 0.0,
+        "scale": 1.125
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "prev-url-bad",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "extra/prev-url-bad.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "release URL mismatch for Solvely-Colin/blooddrop tag v0.29.0: expected https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "prev-repo-bad",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "extra/prev-repo-bad.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "previous snapshot repo mismatch for blooddrop: allowlist Solvely-Colin/blooddrop, snapshot Other/blooddrop",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "prev-url-other-repo",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "extra/prev-url-other-repo.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "release URL mismatch for Solvely-Colin/blooddrop tag v0.29.0: expected https://github.com/Solvely-Colin/blooddrop/releases/tag/v0.29.0",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "prev-future-published",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "extra/prev-future-published.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "previous release published_at for blooddrop is later than --now",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "prev-future-refreshed",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "base/allowlist.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "extra/prev-future-refreshed.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "previous refreshed_at is later than --now",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "allow-dup-id",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "extra/allow-dup-id.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "allowlist line 9: duplicate id blooddrop",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "allow-dup-repo",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "extra/allow-dup-repo.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "allowlist line 9: duplicate repo Solvely-Colin/blooddrop",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "allow-dup-slot",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "extra/allow-dup-slot.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "allowlist line 9: duplicate slot 0",
+    "failed_repo": null
+   }
+  },
+  {
+   "name": "allow-retained-slot",
+   "now": "2026-12-29T12:00:00Z",
+   "allowlist": "extra/allow-retained-slot.tsv",
+   "raw": {
+    "base": true,
+    "override": null,
+    "files": []
+   },
+   "prev": {
+    "kind": "file",
+    "path": "base/prev.json"
+   },
+   "outcome": {
+    "ok": false,
+    "reason": "allowlist slot collision: new project delta uses retained slot 0",
+    "failed_repo": null
+   }
+  }
+ ]
+}

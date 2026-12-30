@@ -1,0 +1,259 @@
+/// Escaping, URL/attribute validation, CSRF check, query helpers, and hex encoding.
+namespace web
+
+/// Markup that is already escaped or explicitly trusted by the caller.
+@derive(Eq, Show)
+pub struct Html {
+    priv text: str
+}
+
+/// Wraps pre-escaped or trusted HTML without further escaping.
+pub fn Html.trusted(raw: str) -> Html {
+    Html { text: raw.clone() }
+}
+
+/// Escapes plain text into safe HTML.
+pub fn Html.escaped(s: str) -> Html {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    push_escaped(mut out, s)
+    Html { text: std.text.from_utf8_lossy(out.view_of()) }
+}
+
+pub fn Html.as_str(h: Html) -> view str { h.text }
+
+
+
+pub fn to_lower_ascii(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32u8 } else { b }
+}
+
+pub fn starts_with_ci(s: str, prefix: str) -> bool {
+    if s.len() < prefix.len() { return false }
+    for i in 0..prefix.len() {
+        if to_lower_ascii(s.byte(i)) != to_lower_ascii(prefix.byte(i)) { return false }
+    }
+    true
+}
+
+pub fn eq_ci(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    starts_with_ci(a, b)
+}
+
+/// Escapes `&`, `<`, `>`, `"`, `'` into `out`, bulk-copying clean runs in one slice.
+pub fn push_escaped(mut out: std.bytes.Bytes, s: str) {
+    let n = s.len()
+    let start: u64 = 0u64
+    for i in 0..n {
+        let b = s.byte(i)
+        if b <= '>' {
+            let esc = if b == '&' { "&amp;" }
+                else if b == '<' { "&lt;" }
+                else if b == '>' { "&gt;" }
+                else if b == '"' { "&quot;" }
+                else if b == '\'' { "&#39;" }
+                else { "" }
+            if !esc.is_empty() {
+                if i > start { out.push_str(s[start..i]) }
+                out.push_str(esc)
+                start = i + 1u64
+            }
+        }
+    }
+    if start == 0u64 {
+        out.push_str(s)
+    } else if start < n {
+        out.push_str(s[start..n])
+    }
+}
+
+/// Escapes plain text to an owned HTML-safe string.
+pub fn escape_html(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    push_escaped(mut out, s)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Returns true for `https:`, `http:`, `mailto:`, `tel:`, and relative/fragment/query URLs.
+pub fn is_safe_url(raw: str) -> bool {
+    let s = raw.trim()
+    if s.is_empty() { return true }
+    let b0 = s.byte(0u64)
+    if b0 == '/' || b0 == '#' || b0 == '?' || b0 == '.' {
+        return true
+    }
+    let scheme = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b <= 32u8 || b == 127u8 { continue }
+        if b == '/' || b == '?' || b == '#' { return true }
+        if b == ':' {
+            let sc = std.text.from_utf8_lossy(scheme.view_of())
+            return sc == "https" || sc == "http" || sc == "mailto" || sc == "tel"
+        }
+        scheme.push_byte(to_lower_ascii(b))
+    }
+    true
+}
+
+/// Validates an HTML/SVG attribute name, refusing `on*` handlers and `srcdoc`.
+pub fn is_safe_attr_name(name: str) -> bool {
+    let n = name.len()
+    if n == 0u64 { return false }
+    if n >= 2u64 && to_lower_ascii(name.byte(0u64)) == 'o' && to_lower_ascii(name.byte(1u64)) == 'n' {
+        return false
+    }
+    if eq_ci(name, "srcdoc") { return false }
+    let allow_colon = starts_with_ci(name, "data-") || starts_with_ci(name, "xml:") || starts_with_ci(name, "xlink:")
+    for i in 0..n {
+        let b = name.byte(i)
+        let ok = (b >= 'a' && b <= 'z')
+            || (b >= 'A' && b <= 'Z')
+            || (b >= '0' && b <= '9')
+            || b == '-' || b == '_' || b == '.'
+            || (b == ':' && allow_colon)
+        if !ok { return false }
+    }
+    true
+}
+
+pub fn is_url_attr(name: str) -> bool {
+    eq_ci(name, "href") || eq_ci(name, "src") || eq_ci(name, "action")
+        || eq_ci(name, "formaction") || eq_ci(name, "poster") || eq_ci(name, "cite")
+        || eq_ci(name, "data") || eq_ci(name, "xlink:href")
+}
+
+pub fn is_void_tag(tag: str) -> bool {
+    tag == "area" || tag == "base" || tag == "br" || tag == "col" || tag == "embed"
+        || tag == "hr" || tag == "img" || tag == "input" || tag == "link" || tag == "meta"
+        || tag == "source" || tag == "track" || tag == "wbr"
+}
+
+priv fn trim_trailing_slash(s: str) -> str {
+    let end = s.len()
+    while end > 0u64 && s.byte(end - 1u64) == '/' {
+        end -= 1u64
+    }
+    s[0u64..end].clone()
+}
+
+/// Default-deny CSRF check for mutating HTTP endpoints.
+/// Accepts when `Sec-Fetch-Site` is `same-origin` or `none` (and `Origin`, if present, matches
+/// `allowed_origin` when configured), or when `Sec-Fetch-Site` is absent and `Origin` matches.
+pub fn check_csrf(origin: str, sec_fetch_site: str, allowed_origin: str) -> bool {
+    let sfs = sec_fetch_site.trim()
+    let orig = trim_trailing_slash(origin.trim())
+    let allow = trim_trailing_slash(allowed_origin.trim())
+    if !sfs.is_empty() {
+        if sfs != "same-origin" && sfs != "none" { return false }
+        if !orig.is_empty() && !allow.is_empty() { return orig == allow }
+        return true
+    }
+    !orig.is_empty() && !allow.is_empty() && orig == allow
+}
+
+priv fn hex_val(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { return .Some(b - '0') }
+    if b >= 'a' && b <= 'f' { return .Some(b - 'a' + 10u8) }
+    if b >= 'A' && b <= 'F' { return .Some(b - 'A' + 10u8) }
+    .None
+}
+
+priv fn hex_digit(n: u8) -> u8 {
+    if n < 10u8 { '0' + n } else { 'a' + (n - 10u8) }
+}
+
+/// Lowercase hex encoding for compact, attribute-safe binary props.
+pub fn hex_encode(bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(bytes.len() * 2u64)
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        out.push_byte(hex_digit(b >> 4u8))
+        out.push_byte(hex_digit(b & 15u8))
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Decodes lowercase or uppercase hex. Returns `.None` on odd length or invalid digit.
+pub fn hex_decode(s: str) -> Option<Vec<u8>> {
+    if (s.len() & 1u64) != 0u64 { return .None }
+    let out = Vec.with_capacity<u8>(s.len() / 2u64)
+    let i: u64 = 0u64
+    while i < s.len() {
+        let .Some(hi) = hex_val(s.byte(i)) else { return .None }
+        let .Some(lo) = hex_val(s.byte(i + 1u64)) else { return .None }
+        out.push((hi << 4u8) | lo)
+        i += 2u64
+    }
+    .Some(out)
+}
+
+/// Decodes `%XX` escapes (and `+` to space when `plus_space` is true).
+pub fn percent_decode(s: str, plus_space: bool) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == '+' && plus_space {
+            out.push_byte(' ')
+            i += 1u64
+        } else if b == '%' && i + 2u64 < s.len() {
+            let hi = hex_val(s.byte(i + 1u64))
+            let lo = hex_val(s.byte(i + 2u64))
+            if hi is .Some(h) && lo is .Some(l) {
+                out.push_byte((h << 4u8) | l)
+                i += 3u64
+            } else {
+                out.push_byte(b)
+                i += 1u64
+            }
+        } else {
+            out.push_byte(b)
+            i += 1u64
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Reads the first query parameter named `name` from a URL or raw query string.
+pub fn query(url: str, name: str) -> Option<str> {
+    let qpos = url.find("?") ?? url.len()
+    let start: u64 = if qpos < url.len() { qpos + 1u64 } else { 0u64 }
+    let end: u64 = url.find_from("#", start) ?? url.len()
+    if start >= end { return .None }
+    let raw = url[start..end].clone()
+    let parts = raw.split("&")
+    for i in 0..parts.len() {
+        let p = parts[i]
+        if p.is_empty() { continue }
+        let eq: u64 = p.len()
+        for j in 0..p.len() {
+            if p.byte(j) == '=' {
+                eq = j
+                break
+            }
+        }
+        let k = percent_decode(p[0u64..eq], true)
+        if k == name {
+            if eq < p.len() {
+                return .Some(percent_decode(p[(eq + 1u64)..p.len()], true))
+            }
+            return .Some("")
+        }
+    }
+    .None
+}
+
+/// Returns `value` only if it is a safe single-slash local path; otherwise `fallback`.
+pub fn local_path(value: str, fallback: str) -> str {
+    let s = value.trim()
+    if s.is_empty() { return fallback.clone() }
+    if s.byte(0u64) != '/' { return fallback.clone() }
+    if s.len() >= 2u64 && (s.byte(1u64) == '/' || s.byte(1u64) == '\\') {
+        return fallback.clone()
+    }
+    for i in 0..s.len() {
+        if s.byte(i) < 32u8 || s.byte(i) == 127u8 { return fallback.clone() }
+    }
+    s
+}

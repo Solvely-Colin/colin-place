@@ -1,0 +1,88 @@
+--- a/pkg/web/gpu.blood
++++ b/pkg/web/gpu.blood
+@@ -55,6 +55,14 @@
+ pub const GPU_OP_DRAW_ARRAYS_INSTANCED: u8 = 30u8
+ pub const GPU_OP_CREATE_TEXTURE_3D_R8: u8 = 31u8
+ pub const GPU_OP_BIND_TEXTURE_3D: u8 = 32u8
++// LOCAL PATCH (Colin Space depth proof; MIT, anomalyco/blood-web): depth + index buffers.
++pub const GPU_OP_DEPTH_TEST: u8 = 33u8  // DEPTH_COMPONENT24 everywhere: default framebuffer depth + FBO depth renderbuffers
++pub const GPU_OP_CLEAR_DEPTH: u8 = 34u8
++pub const GPU_OP_CREATE_INDEX_BUFFER: u8 = 35u8
++pub const GPU_OP_DRAW_ELEMENTS: u8 = 36u8
++pub const GPU_OP_CREATE_FBO_DEPTH: u8 = 37u8
++pub const GPU_OP_DEPTH_MASK: u8 = 38u8
++pub const GPU_OP_CREATE_TEXTURE_IMAGE: u8 = 39u8
+ 
+ /// Reusable batch encoder for `BWGL` v1 frames.
+ pub struct GpuBuf {
+@@ -398,5 +406,70 @@
+     b.push_str_ref(name)
+     b.push_var(vals.len().to_u32())
+     for i in 0..vals.len() { b.push_f32(vals[i]) }
++    b.count += 1u32
++}
++
++// ── LOCAL PATCH: depth test/write/clear and index buffers ─────────────────────────
++
++/// Enable or disable `DEPTH_TEST` (LEQUAL, depth mask on) for subsequent draws.
++pub fn GpuBuf.depth_test(mut b: GpuBuf, on: bool) {
++    b.ops.push_byte(GPU_OP_DEPTH_TEST)
++    b.ops.push_byte(if on { 1u8 } else { 0u8 })
++    b.count += 1u32
++}
++
++/// `gl.depthMask(on)`: keep depth testing but stop writing depth (sprites, glass, cross-fades).
++pub fn GpuBuf.depth_mask(mut b: GpuBuf, on: bool) {
++    b.ops.push_byte(GPU_OP_DEPTH_MASK)
++    b.ops.push_byte(if on { 1u8 } else { 0u8 })
+     b.count += 1u32
+ }
++
++/// `gl.clearDepth(depth)` then clear the depth buffer of the bound framebuffer.
++pub fn GpuBuf.clear_depth(mut b: GpuBuf, depth: f32) {
++    b.ops.push_byte(GPU_OP_CLEAR_DEPTH)
++    b.push_f32(depth)
++    b.count += 1u32
++}
++
++/// Create or replace an RGBA texture from encoded image bytes (WebP/PNG/JPEG). The runner decodes
++/// it in the browser (createImageBitmap: no premultiply, no colour conversion, no flip), uploads it
++/// and builds mipmaps (LINEAR_MIPMAP_LINEAR). Decoding is asynchronous: `__bw_caps.gpu.pending()`
++/// counts the images still being decoded.
++pub fn GpuBuf.create_texture_image(mut b: GpuBuf, id: u32, bytes: [u8], repeat: bool) {
++    b.ops.push_byte(GPU_OP_CREATE_TEXTURE_IMAGE)
++    b.push_var(id)
++    b.push_bytes_ref(bytes)
++    b.ops.push_byte(if repeat { 1u8 } else { 0u8 })
++    b.count += 1u32
++}
++
++/// Create or replace an index (element array) buffer; indices are u16 or u32 (`draw_elements`).
++pub fn GpuBuf.create_index_buffer(mut b: GpuBuf, id: u32, bytes: [u8], dynamic: bool) {
++    b.ops.push_byte(GPU_OP_CREATE_INDEX_BUFFER)
++    b.push_var(id)
++    b.push_bytes_ref(bytes)
++    b.ops.push_byte(if dynamic { 1u8 } else { 0u8 })
++    b.count += 1u32
++}
++
++/// Draw indexed primitives from the bound index buffer (`wide` = true for 32-bit indices).
++pub fn GpuBuf.draw_elements(mut b: GpuBuf, mode: u8, index_id: u32, count: u32, wide: bool, offset_bytes: u32) {
++    b.ops.push_byte(GPU_OP_DRAW_ELEMENTS)
++    b.ops.push_byte(mode)
++    b.push_var(index_id)
++    b.push_var(count)
++    b.ops.push_byte(if wide { 1u8 } else { 0u8 })
++    b.push_var(offset_bytes)
++    b.count += 1u32
++}
++
++/// Colour-texture FBO that also owns a `DEPTH_COMPONENT24` renderbuffer of `w` x `h` pixels.
++pub fn GpuBuf.create_fbo_depth(mut b: GpuBuf, id: u32, tex_id: u32, w: u32, h: u32) {
++    b.ops.push_byte(GPU_OP_CREATE_FBO_DEPTH)
++    b.push_var(id)
++    b.push_var(tex_id)
++    b.push_var(w)
++    b.push_var(h)
++    b.count += 1u32
++}

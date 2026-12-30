@@ -1,0 +1,714 @@
+/// Public value types, options, events, and motion descriptors for `blood-web` v4.
+namespace web
+
+/// Empty placeholder for parts without props and pages without messages.
+@derive(Copy, Eq, Show, Default)
+pub struct Empty {}
+
+impl Wire for Empty {
+    fn schema() -> u64 { wire_hash(FNV_OFFSET, "web.Empty") }
+    fn put(_x: Self, mut _out: WireOut) {}
+    fn take(mut _src: WireIn) -> Self fails { WireError } { Empty {} }
+}
+
+/// Stable 64-bit keyed identity scoped to the nearest keyed ancestor.
+@derive(Copy, Eq, Show)
+pub struct Id {
+    priv bits: u64
+}
+
+pub fn Id.root() -> Id { Id { bits: 0x9e37_79b9_7f4a_7c15u64 } }
+pub fn Id.none() -> Id { Id { bits: 0u64 } }
+pub fn Id.from_bits(bits: u64) -> Id { Id { bits } }
+pub fn Id.raw(id: Id) -> u64 { id.bits }
+pub fn Id.is_none(id: Id) -> bool { id.bits == 0u64 }
+
+pub fn Id.child(parent: Id, key: str) -> Id {
+    let h = wire_hash(wire_mix(parent.bits, 0x2fu64), key)
+    Id { bits: if h == 0u64 { 1u64 } else { h } }
+}
+
+pub fn Id.index(parent: Id, at: u64) -> Id {
+    let h = wire_mix(wire_mix(parent.bits, 0x23u64), at)
+    Id { bits: if h == 0u64 { 1u64 } else { h } }
+}
+
+pub fn Id.edge(id: Id, edge: Edge) -> Aim {
+    Aim { target: id, container: Id.none(), edge }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Edge { Left, Top, Right, Bottom, Start, End, Width, Height, CenterX, CenterY }
+
+pub fn Edge.code(e: Edge) -> u8 {
+    match e {
+        .Left => 0u8,
+        .Top => 1u8,
+        .Right => 2u8,
+        .Bottom => 3u8,
+        .Start => 4u8,
+        .End => 5u8,
+        .Width => 6u8,
+        .Height => 7u8,
+        .CenterX => 8u8,
+        .CenterY => 9u8,
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Aim {
+    pub target: Id
+    pub container: Id
+    pub edge: Edge
+}
+
+pub fn Aim.within(a: Aim, container: Id) -> Aim {
+    Aim { target: a.target, container, edge: a.edge }
+}
+
+@derive(Copy, Eq, Show)
+pub enum TabStop { Natural, Yes, Skip }
+
+@derive(Copy, Eq, Show)
+pub enum Dir { Inherit, Auto, Ltr, Rtl }
+
+/// Named element options: `v.div(class: "card") { v => ... }`.
+pub struct Attrs {
+    pub key: view str = ""
+    pub id: view str = ""
+    pub class: view str = ""
+    pub role: view str = ""
+    pub label: view str = ""
+    pub title: view str = ""
+    pub tab: TabStop = .Natural
+    pub decorative: bool = false
+    pub hidden: bool = false
+    pub inert: bool = false
+    pub disabled: bool = false
+    pub autofocus: bool = false
+    pub dir: Dir = .Inherit
+    pub lang: view str = ""
+}
+
+@derive(Copy)
+pub struct ButtonOptions {
+    pub class: view str = ""
+    pub label: view str = ""
+    pub title: view str = ""
+    pub disabled: bool = false
+    pub stop: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub enum FieldKind { Text, Area, Email, Number, Search, Tel, Url, Date }
+
+pub struct FieldOptions {
+    pub kind: FieldKind = .Text
+    pub name: view str = ""
+    pub class: view str = ""
+    pub placeholder: view str = ""
+    pub autocomplete: view str = ""
+    pub inputmode: view str = ""
+    pub error: view str = ""
+    pub hint: Id = Id.none()
+    pub required: bool = false
+    pub disabled: bool = false
+    pub readonly: bool = false
+    pub bare: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub enum Urgency { Polite, Assertive }
+
+@derive(Eq, Show)
+pub enum Aria {
+    Label(str)
+    Selected(bool)
+    Checked(bool)
+    Expanded(bool)
+    Pressed(bool)
+    Busy(bool)
+    Invalid(bool)
+    Current(str)
+    Controls(Id)
+    LabelledBy(Id)
+    DescribedBy(Id)
+    Live(Urgency)
+    Other(str, str)
+}
+
+/// Tier 1 declarative page actions that run with `blood-tap.js` and zero WASM.
+@derive(Eq, Show)
+pub enum Tap {
+    Copy { text: str, done: str = "Copied" }
+    Tab { group: str, panel: str, selected: bool = false, query: str = "" }
+    Toggle { target: str }
+    DocAttr { name: str, value: str, remember: bool = false }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Boot { Eager, Visible, Idle, Interact, Manual }
+
+pub struct IslandOptions {
+    pub key: view str = ""
+    pub boot: Boot = .Eager
+    pub replay: bool = true
+    pub tag: view str = "div"
+    pub class: view str = ""
+    pub src: view str = ""
+    pub build_id: view str = "1"
+}
+
+@derive(Copy, Eq, Show)
+pub enum MotionPref { Full, Reduced, Instant }
+
+@derive(Eq, Show)
+pub struct Env {
+    pub now_ms: i64 = 0
+    pub motion: MotionPref = .Full
+    pub dark: bool = true
+    pub path: str = "/"
+    pub query: str = ""
+    pub hash: str = ""
+}
+
+@derive(Eq, Show)
+pub struct Fault {
+    pub what: str
+    pub path: str
+    pub part: str
+}
+
+@derive(Copy, Eq, Show)
+pub enum Card { Auto, Summary, LargeImage, App, Player }
+
+@derive(Eq, Show)
+pub struct Tag {
+    pub kind: str
+    pub attrs: Vec<(str, str)>
+    pub body: str = ""
+}
+
+pub fn Tag.meta(name: str, content: str) -> Tag {
+    let key = if name.starts_with("og:") || name.starts_with("article:") { "property" } else { "name" }
+    Tag { kind: "meta", attrs: [(key.clone(), name.clone()), ("content", content.clone())], body: "" }
+}
+
+pub fn Tag.link(rel: str, href: str) -> Tag {
+    Tag { kind: "link", attrs: [("rel", rel.clone()), ("href", href.clone())], body: "" }
+}
+
+pub fn Tag.script(src: str, module: bool = true) -> Tag {
+    let attrs: Vec<(str, str)> = []
+    if module { attrs.push(("type", "module")) }
+    attrs.push(("src", src.clone()))
+    Tag { kind: "script", attrs, body: "" }
+}
+
+pub fn Tag.attr(move t: Tag, name: str, value: str) -> Tag {
+    t.attrs.push((name.clone(), value.clone()))
+    t
+}
+
+pub struct Head {
+    pub title: view str = ""
+    pub description: view str = ""
+    pub canonical: view str = ""
+    pub icon: view str = ""
+    pub lang: view str = "en"
+    pub dir: Dir = .Ltr
+    pub theme_color: view str = ""
+    pub styles: view str = ""
+    pub preload: view str = ""
+    pub noindex: bool = false
+    pub layers: view str = "reset, kit, app"
+    pub more: Vec<Tag> = []
+}
+
+/// Submitted form values (name -> value pairs, preserving duplicates and order).
+@derive(Eq, Show)
+pub struct Form {
+    priv items: Vec<(str, str)>
+}
+
+pub fn Form.new() -> Form { Form { items: [] } }
+
+pub fn Form.get(f: Form, name: str) -> Option<str> {
+    for i in 0..f.items.len() {
+        let (k, v) = f.items[i]
+        if k == name { return .Some(v.clone()) }
+    }
+    .None
+}
+
+pub fn Form.all(f: Form, name: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..f.items.len() {
+        let (k, v) = f.items[i]
+        if k == name { out.push(v.clone()) }
+    }
+    out
+}
+
+pub fn Form.set(mut f: Form, name: str, value: str) {
+    for i in 0..f.items.len() {
+        if f.items[i].0 == name {
+            f.items[i] = (name.clone(), value.clone())
+            return
+        }
+    }
+    f.items.push((name.clone(), value.clone()))
+}
+
+pub fn Form.add(mut f: Form, name: str, value: str) {
+    f.items.push((name.clone(), value.clone()))
+}
+
+pub fn Form.from_urlencoded(raw: str) -> Form {
+    let f = Form.new()
+    if raw.is_empty() { return f }
+    let parts = raw.split("&")
+    for i in 0..parts.len() {
+        let p = parts[i]
+        if p.is_empty() { continue }
+        let eq: u64 = p.len()
+        for j in 0..p.len() {
+            if p.byte(j) == '=' {
+                eq = j
+                break
+            }
+        }
+        let k = percent_decode(p[0u64..eq], true)
+        let v = if eq < p.len() { percent_decode(p[(eq + 1u64)..p.len()], true) } else { "" }
+        f.add(k, v)
+    }
+    f
+}
+
+pub fn Form.to_urlencoded(f: Form) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..f.items.len() {
+        if i > 0u64 { out.push_byte('&') }
+        out.push_str(f.items[i].0)
+        out.push_byte('=')
+        out.push_str(f.items[i].1)
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Client-side and server-side route parsing/formatting.
+pub trait Route {
+    fn parse(path: str) -> Option<Self> from {}
+    fn href(r: Self) -> str
+}
+
+@derive(Copy)
+pub struct NavOptions {
+    pub replace: bool = false
+    pub keep_scroll: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub enum Method { Get, Head, Post, Put, Patch, Delete, Options }
+
+pub fn Method.as_str(m: Method) -> str {
+    match m {
+        .Get => "GET",
+        .Head => "HEAD",
+        .Post => "POST",
+        .Put => "PUT",
+        .Patch => "PATCH",
+        .Delete => "DELETE",
+        .Options => "OPTIONS",
+    }
+}
+
+pub enum Body {
+    None
+    Text(str)
+    Bytes(Vec<u8>)
+    Json(str)
+    Form(Form)
+}
+
+@derive(Copy)
+pub struct ReadOptions {
+    pub fresh: bool = false
+    pub seeded: bool = false
+}
+
+pub struct FetchOptions {
+    pub method: Method = .Get
+    pub body: Body = .None
+    pub headers: Vec<(str, str)> = []
+}
+
+@derive(Eq, Show)
+pub struct Reply {
+    pub status: u16 = 200u16
+    pub headers: Vec<(str, str)> = []
+    pub body: Vec<u8> = []
+}
+
+pub fn Reply.text(r: Reply) -> str {
+    std.text.from_utf8_lossy(r.body)
+}
+
+@derive(Eq, Show)
+pub enum FetchErr {
+    Timeout
+    Aborted
+    Offline
+    Status(u16, str)
+    TooLarge
+    NoContent
+    NotJson(str)
+    BadJson(str)
+}
+
+pub struct Loaded<T> {
+    pub value: Option<T> = .None
+    pub error: Option<FetchErr> = .None
+    pub loading: bool = false
+}
+
+pub struct Local<T> {
+    pub id: Id
+    pub value: T
+}
+
+/// Typed DOM event descriptor.
+@derive(Copy, Eq, Show)
+pub struct On<E> {
+    pub code: u8
+}
+
+@derive(Copy)
+pub struct Listen {
+    pub prevent: bool = false
+    pub stop: bool = false
+}
+
+pub fn Listen.flags(l: Listen) -> u8 {
+    let f: u8 = 0u8
+    if l.prevent { f = f | 1u8 }
+    if l.stop { f = f | 2u8 }
+    f
+}
+
+@derive(Copy, Eq, Show)
+pub struct PointerEv {
+    pub button: u8 = 0u8
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+}
+
+impl Wire for PointerEv {
+    fn schema() -> u64 { wire_hash(FNV_OFFSET, "web.PointerEv") }
+    fn put(x: Self, mut out: WireOut) {
+        out.u8(x.button)
+        out.f32(x.x)
+        out.f32(x.y)
+    }
+    fn take(mut src: WireIn) -> Self fails { WireError } {
+        if src.remaining() == 0u64 { return PointerEv {} }
+        let button = src.u8()?
+        if src.remaining() < 8u64 { return PointerEv { button } }
+        let x = src.f32()?
+        let y = src.f32()?
+        PointerEv { button, x, y }
+    }
+}
+
+/// Options for a declarative global `window` keyboard shortcut (`View.on_shortcut`).
+/// Filtering and `preventDefault()` run synchronously in JS before crossing into WASM;
+/// IME composition events (`isComposing` / `keyCode === 229`) are always ignored.
+@derive(Copy)
+pub struct ShortcutOptions {
+    pub shift: bool = false
+    pub ctrl: bool = false
+    pub alt: bool = false
+    pub meta: bool = false
+    /// Call `preventDefault()` synchronously in JS when the shortcut matches.
+    pub prevent: bool = true
+    /// Ignore keystrokes while focus is inside `input`, `textarea`, `select`, or `contenteditable`.
+    pub ignore_inputs: bool = true
+    /// Fire on held-key auto-repeat events.
+    pub repeat: bool = false
+    /// Listen on `keyup` instead of `keydown`.
+    pub keyup: bool = false
+}
+
+pub fn ShortcutOptions.flags(o: ShortcutOptions) -> u8 {
+    (if o.shift { 1u8 } else { 0u8 })
+        | (if o.ctrl { 2u8 } else { 0u8 })
+        | (if o.alt { 4u8 } else { 0u8 })
+        | (if o.meta { 8u8 } else { 0u8 })
+        | (if o.prevent { 16u8 } else { 0u8 })
+        | (if o.ignore_inputs { 32u8 } else { 0u8 })
+        | (if o.repeat { 64u8 } else { 0u8 })
+        | (if o.keyup { 128u8 } else { 0u8 })
+}
+
+@derive(Eq, Show)
+pub struct KeyEv {
+    pub key: str = ""
+    pub shift: bool = false
+    pub ctrl: bool = false
+    pub alt: bool = false
+    pub meta: bool = false
+    pub composing: bool = false
+    pub repeat: bool = false
+}
+
+impl Wire for KeyEv {
+    fn schema() -> u64 { wire_hash(FNV_OFFSET, "web.KeyEv:v2") }
+    fn put(x: Self, mut out: WireOut) {
+        out.str(x.key)
+        let m: u8 = (if x.shift { 1u8 } else { 0u8 })
+            | (if x.ctrl { 2u8 } else { 0u8 })
+            | (if x.alt { 4u8 } else { 0u8 })
+            | (if x.meta { 8u8 } else { 0u8 })
+            | (if x.composing { 16u8 } else { 0u8 })
+            | (if x.repeat { 32u8 } else { 0u8 })
+        out.u8(m)
+    }
+    fn take(mut src: WireIn) -> Self fails { WireError } {
+        let key = src.str()?
+        let m = if src.remaining() > 0u64 { src.u8()? } else { 0u8 }
+        KeyEv {
+            key,
+            shift: (m & 1u8) != 0u8,
+            ctrl: (m & 2u8) != 0u8,
+            alt: (m & 4u8) != 0u8,
+            meta: (m & 8u8) != 0u8,
+            composing: (m & 16u8) != 0u8,
+            repeat: (m & 32u8) != 0u8,
+        }
+    }
+}
+
+@derive(Eq, Show)
+pub struct InputEv {
+    pub value: str = ""
+    pub checked: bool = false
+    pub composing: bool = false
+}
+
+impl Wire for InputEv {
+    fn schema() -> u64 { wire_hash(FNV_OFFSET, "web.InputEv:v2") }
+    fn put(x: Self, mut out: WireOut) {
+        out.str(x.value)
+        out.bool(x.checked)
+        out.bool(x.composing)
+    }
+    fn take(mut src: WireIn) -> Self fails { WireError } {
+        let value = src.str()?
+        let checked = if src.remaining() > 0u64 { src.bool()? } else { false }
+        let composing = if src.remaining() > 0u64 { src.bool()? } else { false }
+        InputEv { value, checked, composing }
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct FocusEv {}
+
+impl Wire for FocusEv {
+    fn schema() -> u64 { wire_hash(FNV_OFFSET, "web.FocusEv") }
+    fn put(_x: Self, mut _out: WireOut) {}
+    fn take(mut _src: WireIn) -> Self fails { WireError } { FocusEv {} }
+}
+
+pub const EV_CLICK: u8 = 1u8
+pub const EV_POINTER_DOWN: u8 = 2u8
+pub const EV_POINTER_MOVE: u8 = 3u8
+pub const EV_POINTER_UP: u8 = 4u8
+pub const EV_POINTER_CANCEL: u8 = 5u8
+pub const EV_KEY_DOWN: u8 = 10u8
+pub const EV_KEY_UP: u8 = 11u8
+pub const EV_INPUT: u8 = 12u8
+pub const EV_CHANGE: u8 = 13u8
+pub const EV_FOCUS_IN: u8 = 14u8
+pub const EV_FOCUS_OUT: u8 = 15u8
+pub const EV_SUBMIT: u8 = 36u8
+pub const EV_DBL_CLICK: u8 = 37u8
+
+pub const CLICK: On<PointerEv> = On { code: 1u8 }
+pub const POINTER_DOWN: On<PointerEv> = On { code: 2u8 }
+pub const POINTER_MOVE: On<PointerEv> = On { code: 3u8 }
+pub const POINTER_UP: On<PointerEv> = On { code: 4u8 }
+pub const POINTER_CANCEL: On<PointerEv> = On { code: 5u8 }
+pub const KEY_DOWN: On<KeyEv> = On { code: 10u8 }
+pub const KEY_UP: On<KeyEv> = On { code: 11u8 }
+pub const INPUT: On<InputEv> = On { code: 12u8 }
+pub const CHANGE: On<InputEv> = On { code: 13u8 }
+pub const FOCUS_IN: On<FocusEv> = On { code: 14u8 }
+pub const FOCUS_OUT: On<FocusEv> = On { code: 15u8 }
+pub const DBL_CLICK: On<PointerEv> = On { code: 37u8 }
+
+/// Motion units and bindable CSS properties.
+@derive(Copy, Eq, Show)
+pub enum Unit { Px, Em, Rem, Ch, Pct, Deg, Vw, Vh, Raw }
+
+pub fn Unit.suffix(u: Unit) -> str {
+    match u {
+        .Px => "px",
+        .Em => "em",
+        .Rem => "rem",
+        .Ch => "ch",
+        .Pct => "%",
+        .Deg => "deg",
+        .Vw => "vw",
+        .Vh => "vh",
+        .Raw => "",
+    }
+}
+
+@derive(Eq, Show)
+pub enum Prop {
+    X(Unit)
+    Y(Unit)
+    Scale
+    Opacity
+    Blur
+    Collapse
+    Width(Unit)
+    Height(Unit)
+    Style(str, Unit)
+}
+
+@derive(Copy, Eq, Show)
+pub enum Lane { Geometry, Fade, Essential }
+
+@derive(Copy, Eq, Show)
+pub enum When { Always, Hover, Press, Focus }
+
+@derive(Copy)
+pub struct MoveOptions {
+    pub token: motion.Token = motion.SETTLE
+    pub lane: Lane = .Geometry
+    pub from: Option<f32> = .None
+    pub delay: std.time.Duration = std.time.millis(0)
+}
+
+@derive(Copy)
+pub struct AnimateOptions {
+    pub when: When = .Always
+    pub token: motion.Token = motion.SETTLE
+    pub lane: Lane = .Geometry
+    pub from: Option<f32> = .None
+}
+
+@derive(Copy)
+pub struct PresenceOptions {
+    pub token: motion.Token = motion.SETTLE
+    pub tag: view str = "div"
+    pub class: view str = ""
+    pub fit_height: bool = false
+    pub appear: bool = false
+    pub stagger: std.time.Duration = std.time.millis(0)
+}
+
+@derive(Copy, Eq, Show)
+pub struct NumTerm {
+    pub spring_id: u64
+    pub scale: f32
+}
+
+/// Exact affine combination of zero or more springs (`offset + sum(scale_i * spring_i)`).
+/// The first term lives inline so constants and single-spring handles allocate zero bytes;
+/// combining 2, 3, or more springs stores overflow terms in `extra` and never drops a term.
+@derive(Eq, Show)
+pub struct Num {
+    pub spring_id: u64
+    pub scale: f32
+    pub offset: f32
+    pub extra: Vec<NumTerm> = []
+}
+
+pub fn Num.of(x: f32) -> Num {
+    Num { spring_id: 0u64, scale: 0.0, offset: x }
+}
+
+pub fn Num.spring(id: u64) -> Num {
+    Num { spring_id: id, scale: 1.0, offset: 0.0 }
+}
+
+priv fn push_num_term(mut out: Num, id: u64, delta: f32) {
+    if id == 0u64 || delta == 0.0 { return }
+    if out.spring_id == id {
+        out.scale += delta
+        if out.scale == 0.0 {
+            if !out.extra.is_empty() {
+                let last = out.extra.pop() ?? NumTerm { spring_id: 0u64, scale: 0.0 }
+                out.spring_id = last.spring_id
+                out.scale = last.scale
+            } else {
+                out.spring_id = 0u64
+            }
+        }
+        return
+    }
+    for i in 0..out.extra.len() {
+        if out.extra[i].spring_id == id {
+            out.extra[i].scale += delta
+            if out.extra[i].scale == 0.0 {
+                let _ = out.extra.swap_remove(i) ?? NumTerm { spring_id: 0u64, scale: 0.0 }
+            }
+            return
+        }
+    }
+    if out.spring_id == 0u64 {
+        out.spring_id = id
+        out.scale = delta
+    } else {
+        out.extra.push(NumTerm { spring_id: id, scale: delta })
+    }
+}
+
+pub fn Num.lerp(t: Num, lo: f32, hi: f32) -> Num {
+    let span = hi - lo
+    if span == 0.0 { return Num.of(lo) }
+    let extra: Vec<NumTerm> = if t.extra.is_empty() {
+        []
+    } else {
+        let v = Vec.with_capacity<NumTerm>(t.extra.len())
+        for i in 0..t.extra.len() {
+            v.push(NumTerm { spring_id: t.extra[i].spring_id, scale: t.extra[i].scale * span })
+        }
+        v
+    }
+    Num {
+        spring_id: t.spring_id,
+        scale: t.scale * span,
+        offset: lo + t.offset * span,
+        extra: move extra,
+    }
+}
+
+priv fn combine_num(a: Num, b: Num, sign: f32) -> Num {
+    let out = Num.of(a.offset + sign * b.offset)
+    push_num_term(mut out, a.spring_id, a.scale)
+    for i in 0..a.extra.len() { push_num_term(mut out, a.extra[i].spring_id, a.extra[i].scale) }
+    push_num_term(mut out, b.spring_id, sign * b.scale)
+    for i in 0..b.extra.len() { push_num_term(mut out, b.extra[i].spring_id, sign * b.extra[i].scale) }
+    out
+}
+
+/// Returns `a + b`, preserving every distinct spring term.
+pub fn Num.add(a: Num, b: Num) -> Num { combine_num(a, b, 1.0) }
+
+/// Returns `a - b`, preserving every distinct spring term (e.g. `right.sub(left)`).
+pub fn Num.sub(a: Num, b: Num) -> Num { combine_num(a, b, -1.0) }
+
+/// Number of active spring terms in `n`.
+pub fn Num.term_count(n: Num) -> u64 {
+    (if n.spring_id == 0u64 { 0u64 } else { 1u64 }) + n.extra.len()
+}
+
+@derive(Eq, Show)
+pub struct Presence {
+    pub progress: Num
+    pub signed: Num
+    pub leaving: bool = false
+}

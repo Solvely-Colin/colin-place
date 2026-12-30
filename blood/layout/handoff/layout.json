@@ -1,0 +1,1263 @@
+{
+ "version": 2,
+ "replaces": "engine/layout/layout.json",
+ "note": "Per-field arrays are [desktop, phone]. Each GLB already holds its rest rotation and size for that format: put it at pos with no rotation and scale 1. The light, shadow and highlights are baked in, so draw unlit.",
+ "units": "scene units; camera and pos use glTF axes (x right, y up, z toward the viewer)",
+ "variants": [
+  "desktop",
+  "phone"
+ ],
+ "vw": [
+  1600,
+  780
+ ],
+ "vh": [
+  1000,
+  1688
+ ],
+ "cssSize": [
+  [
+   1600,
+   1000
+  ],
+  [
+   390,
+   844
+  ]
+ ],
+ "camera": {
+  "eye": [
+   [
+    0,
+    0,
+    13.66
+   ],
+   [
+    0,
+    0,
+    13.66
+   ]
+  ],
+  "forward": [
+   0,
+   0,
+   -1
+  ],
+  "near": [
+   8.0,
+   8.0
+  ],
+  "far": [
+   24.0,
+   24.0
+  ],
+  "frustumLRBTatNear": [
+   [
+    -1.649944,
+    1.204013,
+    -0.988183,
+    0.795541
+   ],
+   [
+    -0.774009,
+    0.716675,
+    -1.888199,
+    1.337793
+   ]
+  ],
+  "projectionColumnMajor": [
+   [
+    5.60625,
+    0,
+    0,
+    0,
+    0,
+    8.97,
+    0,
+    0,
+    -0.15625,
+    -0.108,
+    -2.0,
+    -1,
+    0,
+    0,
+    -24.0,
+    0
+   ],
+   [
+    10.733333,
+    0,
+    0,
+    0,
+    0,
+    4.959716,
+    0,
+    0,
+    -0.038462,
+    -0.170616,
+    -2.0,
+    -1,
+    0,
+    0,
+    -24.0,
+    0
+   ]
+  ],
+  "pixelFormula": "depth = 13.66 - z;  px = eyePx.x + 13*unitPx*x/depth;  py = eyePx.y - 13*unitPx*y/depth",
+  "eyePx": [
+   [
+    925,
+    446
+   ],
+   [
+    405,
+    700
+   ]
+  ],
+  "unitPx": [
+   345,
+   322
+  ],
+  "focusDepth": 13.0,
+  "lensOpening": [
+   0.21,
+   0.21
+  ],
+  "blurFormula": "blur circle diameter in frame px = lensOpening*abs(depth-13)/depth*unitPx",
+  "parallax": {
+   "yawDeg": 4,
+   "pitchDeg": 3,
+   "orbitAbout": [
+    0,
+    0,
+    0
+   ],
+   "note": "turn the camera about this point; at rest the angles are 0"
+  }
+ },
+ "objects": [
+  {
+   "id": "blooddrop",
+   "glb": [
+    "desktop/blooddrop.glb",
+    "phone/blooddrop.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/blooddrop.sprite.webp",
+     "rectPx": [
+      279.5,
+      322.5,
+      703.5,
+      933.5
+     ],
+     "scale": 2.0,
+     "bytes": 60808,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/blooddrop.sprite.webp",
+     "rectPx": [
+      82.5,
+      1061.0,
+      357.5,
+      1462.0
+     ],
+     "scale": 2.0,
+     "bytes": 45942,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     -1.2586,
+     -0.5194,
+     0.86
+    ],
+    [
+     -0.5521,
+     -1.6245,
+     1.56
+    ]
+   ],
+   "depth": [
+    12.8,
+    12.1
+   ],
+   "heightPx": [
+    620,
+    400
+   ],
+   "boxPx": [
+    [
+     278,
+     305,
+     706,
+     934
+    ],
+    [
+     81,
+     1047,
+     360,
+     1460
+    ]
+   ],
+   "blurPx": [
+    1.1,
+    5.0
+   ],
+   "focus": [
+    0,
+    2
+   ],
+   "labelPx": [
+    [
+     44,
+     772
+    ],
+    [
+     36,
+     1456
+    ]
+   ],
+   "labelDx": [
+    -440,
+    -178
+   ],
+   "labelDy": [
+    144,
+    194
+   ],
+   "tris": 12414,
+   "nodes": [
+    "body",
+    "parcel"
+   ],
+   "texture": [
+    2048,
+    1024
+   ],
+   "glbBytes": [
+    969652,
+    599576
+   ],
+   "localMin": [
+    [
+     -0.5478000044822693,
+     -0.8659999966621399,
+     -0.46209999918937683
+    ],
+    [
+     -0.3578999936580658,
+     -0.5659000277519226,
+     -0.3019999861717224
+    ]
+   ],
+   "localMax": [
+    [
+     0.6155999898910522,
+     0.8668000102043152,
+     0.5188000202178955
+    ],
+    [
+     0.40220001339912415,
+     0.5663999915122986,
+     0.33899998664855957
+    ]
+   ]
+  },
+  {
+   "id": "clawdeck",
+   "glb": [
+    "desktop/clawdeck.glb",
+    "phone/clawdeck.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/clawdeck.sprite.webp",
+     "rectPx": [
+      1288.0,
+      339.2,
+      1616.0,
+      790.4
+     ],
+     "scale": 1.25,
+     "bytes": 26086,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/clawdeck.sprite.webp",
+     "rectPx": [
+      535.2,
+      1245.6,
+      752.8,
+      1558.4
+     ],
+     "scale": 1.25,
+     "bytes": 16044,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     1.3824,
+     -0.3025,
+     1.76
+    ],
+    [
+     0.6961,
+     -2.0736,
+     1.26
+    ]
+   ],
+   "depth": [
+    11.9,
+    12.4
+   ],
+   "heightPx": [
+    420,
+    280
+   ],
+   "boxPx": [
+    [
+     1286,
+     339,
+     1617,
+     790
+    ],
+    [
+     534,
+     1246,
+     754,
+     1558
+    ]
+   ],
+   "blurPx": [
+    6.7,
+    3.3
+   ],
+   "focus": [
+    2,
+    0
+   ],
+   "labelPx": [
+    [
+     1346,
+     786
+    ],
+    [
+     644,
+     1596
+    ]
+   ],
+   "labelDx": [
+    -100,
+    4
+   ],
+   "labelDy": [
+    226,
+    196
+   ],
+   "tris": 8684,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    2048,
+    1024
+   ],
+   "glbBytes": [
+    831940,
+    535664
+   ],
+   "localMin": [
+    [
+     -0.39750000834465027,
+     -0.5863999724388123,
+     -0.25920000672340393
+    ],
+    [
+     -0.29589998722076416,
+     -0.43650001287460327,
+     -0.19290000200271606
+    ]
+   ],
+   "localMax": [
+    [
+     0.42980000376701355,
+     0.5753999948501587,
+     0.21320000290870667
+    ],
+    [
+     0.3199000060558319,
+     0.42829999327659607,
+     0.15870000422000885
+    ]
+   ]
+  },
+  {
+   "id": "aidnd-blood",
+   "glb": [
+    "desktop/aidnd-blood.glb",
+    "phone/aidnd-blood.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/aidnd-blood.sprite.webp",
+     "rectPx": [
+      514.4,
+      48.0,
+      733.6,
+      430.4
+     ],
+     "scale": 1.25,
+     "bytes": 41200,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/aidnd-blood.sprite.webp",
+     "rectPx": [
+      6.4,
+      313.6,
+      180.0,
+      612.8
+     ],
+     "scale": 1.25,
+     "bytes": 28204,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     -1.1511,
+     0.8233,
+     -3.84
+    ],
+    [
+     -1.2834,
+     1.0033,
+     -3.84
+    ]
+   ],
+   "depth": [
+    17.5,
+    17.5
+   ],
+   "heightPx": [
+    350,
+    270
+   ],
+   "boxPx": [
+    [
+     517,
+     52,
+     732,
+     423
+    ],
+    [
+     11,
+     319,
+     177,
+     605
+    ]
+   ],
+   "blurPx": [
+    18.6,
+    17.4
+   ],
+   "focus": [
+    1,
+    1
+   ],
+   "labelPx": [
+    [
+     462,
+     142
+    ],
+    [
+     148,
+     292
+    ]
+   ],
+   "labelDx": [
+    -168,
+    50
+   ],
+   "labelDy": [
+    -93,
+    -168
+   ],
+   "tris": 7802,
+   "nodes": [
+    "body",
+    "glass"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    612160,
+    609920
+   ],
+   "localMin": [
+    [
+     -0.4081000089645386,
+     -0.7170000076293945,
+     -0.3370000123977661
+    ],
+    [
+     -0.33730000257492065,
+     -0.5936999917030334,
+     -0.28790000081062317
+    ]
+   ],
+   "localMax": [
+    [
+     0.3540000021457672,
+     0.6815000176429749,
+     0.274399995803833
+    ],
+    [
+     0.29269999265670776,
+     0.5626000165939331,
+     0.218299999833107
+    ]
+   ]
+  },
+  {
+   "id": "clawos",
+   "glb": [
+    "desktop/clawos.glb",
+    "phone/clawos.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/clawos.sprite.webp",
+     "rectPx": [
+      46.4,
+      71.2,
+      350.4,
+      265.6
+     ],
+     "scale": 1.25,
+     "bytes": 21866,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/clawos.sprite.webp",
+     "rectPx": [
+      20.0,
+      65.6,
+      274.4,
+      231.2
+     ],
+     "scale": 1.25,
+     "bytes": 17300,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     -2.5357,
+     0.96,
+     -1.94
+    ],
+    [
+     -0.9503,
+     2.0497,
+     -1.94
+    ]
+   ],
+   "depth": [
+    15.6,
+    15.6
+   ],
+   "heightPx": [
+    165,
+    140
+   ],
+   "boxPx": [
+    [
+     50,
+     75,
+     347,
+     258
+    ],
+    [
+     23,
+     71,
+     272,
+     223
+    ]
+   ],
+   "blurPx": [
+    12.1,
+    11.3
+   ],
+   "focus": [
+    1,
+    1
+   ],
+   "labelPx": [
+    [
+     198,
+     278
+    ],
+    [
+     150,
+     68
+    ]
+   ],
+   "labelDx": [
+    2,
+    0
+   ],
+   "labelDy": [
+    108,
+    -82
+   ],
+   "tris": 6524,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    378844,
+    368664
+   ],
+   "localMin": [
+    [
+     -0.45910000801086426,
+     -0.30300000309944153,
+     -0.23080000281333923
+    ],
+    [
+     -0.4424000084400177,
+     -0.2777999937534332,
+     -0.20479999482631683
+    ]
+   ],
+   "localMax": [
+    [
+     0.4936000108718872,
+     0.3034000098705292,
+     0.1850000023841858
+    ],
+    [
+     0.4284999966621399,
+     0.28940001130104065,
+     0.16290000081062317
+    ]
+   ]
+  },
+  {
+   "id": "tidebroker",
+   "glb": [
+    "desktop/tidebroker.glb",
+    "phone/tidebroker.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/tidebroker.sprite.webp",
+     "rectPx": [
+      1150.4,
+      107.2,
+      1379.2,
+      404.8
+     ],
+     "scale": 1.25,
+     "bytes": 21034,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/tidebroker.sprite.webp",
+     "rectPx": [
+      602.4,
+      364.8,
+      784.0,
+      604.8
+     ],
+     "scale": 1.25,
+     "bytes": 15686,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     1.159,
+     0.6905,
+     -2.14
+    ],
+    [
+     1.0606,
+     0.8304,
+     -2.14
+    ]
+   ],
+   "depth": [
+    15.8,
+    15.8
+   ],
+   "heightPx": [
+    270,
+    215
+   ],
+   "boxPx": [
+    [
+     1155,
+     102,
+     1378,
+     402
+    ],
+    [
+     610,
+     363,
+     782,
+     600
+    ]
+   ],
+   "blurPx": [
+    12.8,
+    12.0
+   ],
+   "focus": [
+    1,
+    1
+   ],
+   "labelPx": [
+    [
+     1252,
+     90
+    ],
+    [
+     680,
+     340
+    ]
+   ],
+   "labelDx": [
+    -2,
+    -6
+   ],
+   "labelDy": [
+    -160,
+    -140
+   ],
+   "tris": 7876,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    417156,
+    408428
+   ],
+   "localMin": [
+    [
+     -0.3305000066757202,
+     -0.5142999887466431,
+     -0.2754000127315521
+    ],
+    [
+     -0.28349998593330383,
+     -0.43540000915527344,
+     -0.2287999987602234
+    ]
+   ],
+   "localMax": [
+    [
+     0.4115000069141388,
+     0.4648999869823456,
+     0.2198999971151352
+    ],
+    [
+     0.34200000762939453,
+     0.39879998564720154,
+     0.18019999563694
+    ]
+   ]
+  },
+  {
+   "id": "quorum",
+   "glb": [
+    "desktop/quorum.glb",
+    "phone/quorum.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/quorum.sprite.webp",
+     "rectPx": [
+      1368.8,
+      31.2,
+      1588.0,
+      224.0
+     ],
+     "scale": 1.25,
+     "bytes": 17186,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/quorum.sprite.webp",
+     "rectPx": [
+      315.2,
+      136.0,
+      505.6,
+      306.4
+     ],
+     "scale": 1.25,
+     "bytes": 13794,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     2.0961,
+     1.2054,
+     -3.34
+    ],
+    [
+     0.0198,
+     1.8956,
+     -2.94
+    ]
+   ],
+   "depth": [
+    17.0,
+    16.6
+   ],
+   "heightPx": [
+    170,
+    150
+   ],
+   "boxPx": [
+    [
+     1380,
+     42,
+     1578,
+     214
+    ],
+    [
+     323,
+     145,
+     497,
+     297
+    ]
+   ],
+   "blurPx": [
+    17.0,
+    14.7
+   ],
+   "focus": [
+    1,
+    1
+   ],
+   "labelPx": [
+    [
+     1478,
+     230
+    ],
+    [
+     410,
+     100
+    ]
+   ],
+   "labelDx": [
+    0,
+    0
+   ],
+   "labelDy": [
+    102,
+    -122
+   ],
+   "tris": 3648,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    266260,
+    271128
+   ],
+   "localMin": [
+    [
+     -0.36399999260902405,
+     -0.3264000117778778,
+     -0.08209999650716782
+    ],
+    [
+     -0.33809998631477356,
+     -0.30090001225471497,
+     -0.07270000129938126
+    ]
+   ],
+   "localMax": [
+    [
+     0.3659999966621399,
+     0.3206000030040741,
+     0.11739999800920486
+    ],
+    [
+     0.3393999934196472,
+     0.2964000105857849,
+     0.09769999980926514
+    ]
+   ]
+  },
+  {
+   "id": "specit",
+   "glb": [
+    "desktop/specit.glb",
+    "phone/specit.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/specit.sprite.webp",
+     "rectPx": [
+      37.6,
+      383.2,
+      251.2,
+      648.0
+     ],
+     "scale": 1.25,
+     "bytes": 18238,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/specit.sprite.webp",
+     "rectPx": [
+      580.8,
+      60.0,
+      732.8,
+      306.4
+     ],
+     "scale": 1.25,
+     "bytes": 13646,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     -2.8433,
+     -0.264,
+     -2.34
+    ],
+    [
+     0.9801,
+     1.9453,
+     -1.94
+    ]
+   ],
+   "depth": [
+    16.0,
+    15.6
+   ],
+   "heightPx": [
+    270,
+    220
+   ],
+   "boxPx": [
+    [
+     17,
+     380,
+     253,
+     679
+    ],
+    [
+     565,
+     58,
+     764,
+     304
+    ]
+   ],
+   "blurPx": [
+    13.6,
+    11.3
+   ],
+   "focus": [
+    1,
+    1
+   ],
+   "labelPx": [
+    [
+     126,
+     662
+    ],
+    [
+     668,
+     44
+    ]
+   ],
+   "labelDx": [
+    -2,
+    0
+   ],
+   "labelDy": [
+    142,
+    -134
+   ],
+   "tris": 13318,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    692496,
+    687396
+   ],
+   "localMin": [
+    [
+     -0.2775999903678894,
+     -0.4207000136375427,
+     -0.2705000042915344
+    ],
+    [
+     -0.2946000099182129,
+     -0.46399998664855957,
+     -0.22920000553131104
+    ]
+   ],
+   "localMax": [
+    [
+     0.4052000045776367,
+     0.4564000070095062,
+     0.2529999911785126
+    ],
+    [
+     0.2071000039577484,
+     0.39959999918937683,
+     0.21250000596046448
+    ]
+   ]
+  },
+  {
+   "id": "openclaw",
+   "glb": [
+    "desktop/openclaw.glb",
+    "phone/openclaw.glb"
+   ],
+   "sprite": [
+    {
+     "file": "desktop/openclaw.sprite.webp",
+     "rectPx": [
+      1414.4,
+      787.2,
+      1563.2,
+      1012.8
+     ],
+     "scale": 1.25,
+     "bytes": 11084,
+     "cutAtFrameEdge": false
+    },
+    {
+     "file": "phone/openclaw.sprite.webp",
+     "rectPx": [
+      641.6,
+      824.0,
+      761.6,
+      1007.2
+     ],
+     "scale": 1.25,
+     "bytes": 8502,
+     "cutAtFrameEdge": false
+    }
+   ],
+   "pos": [
+    [
+     1.4872,
+     -1.1742,
+     2.06
+    ],
+    [
+     1.0858,
+     -0.7704,
+     -1.34
+    ]
+   ],
+   "depth": [
+    11.6,
+    15.0
+   ],
+   "heightPx": [
+    215,
+    170
+   ],
+   "boxPx": [
+    [
+     1405,
+     785,
+     1567,
+     1016
+    ],
+    [
+     638,
+     826,
+     762,
+     1005
+    ]
+   ],
+   "blurPx": [
+    8.7,
+    9.0
+   ],
+   "focus": [
+    2,
+    1
+   ],
+   "labelPx": [
+    [
+     1352,
+     902
+    ],
+    [
+     700,
+     1048
+    ]
+   ],
+   "labelDx": [
+    -148,
+    -8
+   ],
+   "labelDy": [
+    2,
+    133
+   ],
+   "tris": 9174,
+   "nodes": [
+    "body"
+   ],
+   "texture": [
+    1024,
+    1024
+   ],
+   "glbBytes": [
+    441680,
+    432412
+   ],
+   "localMin": [
+    [
+     -0.20059999823570251,
+     -0.2736000120639801,
+     -0.08780000358819962
+    ],
+    [
+     -0.21050000190734863,
+     -0.30250000953674316,
+     -0.09619999676942825
+    ]
+   ],
+   "localMax": [
+    [
+     0.13920000195503235,
+     0.2718000113964081,
+     0.06949999928474426
+    ],
+    [
+     0.16220000386238098,
+     0.30090001225471497,
+     0.07609999924898148
+    ]
+   ]
+  }
+ ],
+ "focusKey": "0 sharp at rest, 1 far and soft, 2 near and soft (same key as engine/layout)",
+ "labels": "labelPx = where the name sits at rest: text centre (blooddrop: top left of its text block), in vw x vh px. labelDx/labelDy = the same as an offset from the object centre, so names can move with their objects.",
+ "blooddropText": {
+  "rectPx": [
+   [
+    44,
+    772,
+    276,
+    922
+   ],
+   [
+    36,
+    1456,
+    488,
+    1660
+   ]
+  ],
+  "note": "BloodDrop feet must stay clear of this rectangle in every frame; the phone foot is already within a few px of it at rest, so let drift there go up or right only."
+ },
+ "background": {
+  "files": [
+   {
+    "file": "desktop/background.webp",
+    "overscan": 1.2,
+    "bytes": 24784
+   },
+   {
+    "file": "phone/background.webp",
+    "overscan": 1.2,
+    "bytes": 20104
+   }
+  ],
+  "note": "Studio wall only. Frame-centred and 1.2x the frame in each direction, so parallax never shows an edge. Sits behind everything (depth 23.66).",
+  "wide": {
+   "files": [
+    {
+     "file": "desktop/background-wide.webp",
+     "rectPx": [
+      -560,
+      -560,
+      2160,
+      1160
+     ],
+     "bytes": 25030
+    },
+    {
+     "file": "phone/background-wide.webp",
+     "rectPx": [
+      -460,
+      -400,
+      1240,
+      1848
+     ],
+     "bytes": 20874
+    }
+   ],
+   "note": "Same wall, much larger, for windows of other shapes: rectPx says where it sits in the design frame (it goes outside it). Covers the shell fit rule plus parallax."
+  }
+ },
+ "finish": {
+  "note": "gate-2c applies this last, over the whole frame: unsharp 5x5 at 0.45, vignette angle pi/14 (cos^4 falloff), fine noise at 4/255. The references here do not have it."
+ },
+ "standIn": {
+  "note": "Put your plain grey stand-in where the portrait goes: an ellipsoid at centre with radii. It is also what cast the head shadow in the baked light.",
+  "head": {
+   "center": [
+    0,
+    0.02,
+    -0.62
+   ],
+   "radii": [
+    0.72,
+    1.15,
+    0.82
+   ]
+  },
+  "shoulders": {
+   "center": [
+    0,
+    -2.55,
+    -0.9
+   ],
+   "radii": [
+    2.3,
+    1.35,
+    0.7
+   ]
+  }
+ }
+}

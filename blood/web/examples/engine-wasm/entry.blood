@@ -1,0 +1,7 @@
+/// Zero-import wasm32-unknown-unknown entry exporting `bw_call` for the engine island.
+namespace engine.wasm
+
+@export("bw_call")
+pub fn bw_call(op: u32, h: u64, arg: u32, input: [u8], mut out: [u8]) -> u64 {
+    web.abi.serve(engine.scene.islands, op, h, arg, input, mut out)
+}

@@ -1,0 +1,536 @@
+/// `Part`, `Bundle`, `View.island`, and the single-slot `web.abi.serve` WASM entry dispatcher.
+/// Zero `fn` pointers are ever stored in `std.hot`; `islands` is re-invoked per `bw_call`.
+namespace web
+
+pub const ABI_INIT: u32 = 0u32
+pub const ABI_OPEN: u32 = 1u32
+pub const ABI_EVENT: u32 = 2u32
+pub const ABI_COMMIT: u32 = 3u32
+pub const ABI_FRAME: u32 = 4u32
+pub const ABI_LAYOUT: u32 = 5u32
+pub const ABI_ADOPT: u32 = 6u32
+pub const ABI_SNAPSHOT: u32 = 7u32
+pub const ABI_RESTORE: u32 = 8u32
+pub const ABI_CLOSE: u32 = 9u32
+pub const ABI_READ: u32 = 10u32
+
+// EVENT input frame kinds (first byte of `input` in ABI_EVENT):
+pub const IN_DOM: u8 = 1u8
+pub const IN_FETCH: u8 = 2u8
+pub const IN_LOAD: u8 = 3u8
+pub const IN_SSE: u8 = 4u8
+pub const IN_TIMER: u8 = 5u8
+pub const IN_ROUTE: u8 = 6u8
+pub const IN_REFRESH_ALL: u8 = 7u8
+pub const IN_SHORTCUT: u8 = 8u8
+
+pub struct Part<S, M, P = Empty> {
+    pub name: str
+    pub version: u32
+    pub props: Option<P>
+    pub init_fn: Option<fn(move P) -> S>
+    pub default_fn: Option<fn() -> S>
+    pub draw: fn(S, mut View<M>) -> ()
+    pub on: fn(mut S, move M, mut Cmds<M>) -> ()
+    pub mount_fn: Option<fn(mut S, Env, mut Cmds<M>) -> ()>
+    pub migrate_fn: Option<fn(u32, move Vec<u8>) -> Option<S>>
+}
+
+pub fn Part.new<S: Default, M>(
+    name: str,
+    draw: fn(S, mut View<M>) -> (),
+    on: fn(mut S, move M, mut Cmds<M>) -> (),
+) -> Part<S, M, Empty> {
+    Part {
+        name: name.clone(),
+        version: 1u32,
+        props: .None,
+        init_fn: .None,
+        default_fn: .Some({ => Default.default<S>() }),
+        draw,
+        on,
+        mount_fn: .None,
+        migrate_fn: .None,
+    }
+}
+
+pub fn Part.from<S, M, P>(
+    name: str,
+    init: fn(move P) -> S,
+    draw: fn(S, mut View<M>) -> (),
+    on: fn(mut S, move M, mut Cmds<M>) -> (),
+) -> Part<S, M, P> {
+    Part {
+        name: name.clone(),
+        version: 1u32,
+        props: .None,
+        init_fn: .Some(init),
+        default_fn: .None,
+        draw,
+        on,
+        mount_fn: .None,
+        migrate_fn: .None,
+    }
+}
+
+pub fn Part.with<S, M, P>(
+    move p: Part<S, M, P>,
+    move props: P,
+) -> Part<S, M, P> {
+    p.props = .Some(move props)
+    p
+}
+
+pub fn Part.on_mount<S, M, P>(
+    move p: Part<S, M, P>,
+    f: fn(mut S, Env, mut Cmds<M>) -> (),
+) -> Part<S, M, P> {
+    p.mount_fn = .Some(f)
+    p
+}
+
+pub fn Part.migrate<S, M, P>(
+    move p: Part<S, M, P>,
+    version: u32,
+    f: fn(u32, move Vec<u8>) -> Option<S>,
+) -> Part<S, M, P> {
+    p.version = version
+    p.migrate_fn = .Some(f)
+    p
+}
+
+priv fn make_initial<S, M, P: Default>(
+    part: Part<S, M, P>,
+    move props: P,
+) -> Option<S> {
+    if part.init_fn is .Some(init) {
+        return .Some(init(move props))
+    }
+    if part.default_fn is .Some(def) {
+        return .Some(def())
+    }
+    .None
+}
+
+/// Renders an island's SSR HTML inside a wrapper element with `data-bw-island`, `data-bw-props`,
+/// and `data-bw-build` (zero `<!--b:N-->` markers inside).
+pub fn View.island<M, S: Wire, C, P: Wire + Default + Storable>(
+    mut v: View<M>,
+    move part: Part<S, C, P>,
+    o: IslandOptions = IslandOptions {},
+) {
+    v.core.has_island = true
+    let tag = if o.tag.is_empty() { "div" } else { o.tag.to_owned() }
+    let had_key = v.core.open_el(tag, Attrs { key: o.key, class: o.class })
+    let p_opt = part.props
+    part.props = .None
+    let props: P = match move p_opt {
+        .Some(p) => move p,
+        .None => Default.default<P>(),
+    }
+    let prop_bytes = encode<P>(props)
+    v.core.set_attr("data-bw-island", part.name)
+    v.core.set_attr("data-bw-props", hex_encode(prop_bytes))
+    v.core.set_attr("data-bw-build", if o.build_id.is_empty() { "1" } else { o.build_id.to_owned() })
+    if !o.src.is_empty() {
+        v.core.set_attr("data-bw-src", o.src.to_owned())
+    }
+    let boot_str = match o.boot {
+        .Eager => "eager",
+        .Visible => "visible",
+        .Idle => "idle",
+        .Interact => "interact",
+        .Manual => "manual",
+    }
+    v.core.set_attr("data-bw-boot", boot_str)
+    if make_initial(part, move props) is .Some(state) {
+        let inner = View.from_core<C>(ViewCore.new_ssr(1024u64))
+        let draw_fn = part.draw
+        draw_fn(state, mut inner)
+        inner.core.ssr.flush_open()
+        let fm = inner.core.feat_mask
+        if fm == (FEAT_MOTION | FEAT_NET) {
+            v.core.set_attr("data-bw-feat", "motion,net")
+        } else if fm == FEAT_MOTION {
+            v.core.set_attr("data-bw-feat", "motion")
+        } else if fm == FEAT_NET {
+            v.core.set_attr("data-bw-feat", "net")
+        }
+        v.core.push_raw_bytes(inner.core.ssr.out.view_of())
+    }
+    v.core.close_el(had_key)
+}
+
+/// One live island entry inside `InstanceTable` (strictly `std.Storable`, no `fn` pointers).
+pub struct IslandEntry {
+    pub id: u32
+    pub part_name: str
+    pub state_box: u64
+    pub store: Store
+    pub rec: Reconciler
+    pub ops: OpBuf
+    pub pending_cmds: Vec<HostCmd>
+    pub dirty: bool
+    pub restore_status: Option<(u8, str)>
+}
+
+/// Single `std.hot` box per WASM module holding every island and the last reply for `ABI_READ`.
+pub struct InstanceTable {
+    pub islands: Vec<IslandEntry>
+    pub last_out: Vec<u8>
+}
+
+pub fn InstanceTable.new() -> InstanceTable {
+    InstanceTable { islands: [], last_out: [] }
+}
+
+priv fn find_island(t: InstanceTable, id: u32) -> Option<u64> {
+    for i in 0..t.islands.len() {
+        if t.islands[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// Stack-local dispatcher passed to `site.islands(mut b)`. Never stored in `std.hot`.
+pub struct Bundle {
+    pub op: u32
+    pub arg: u32
+    pub target_name: str
+    pub input: Vec<u8>
+    pub table: InstanceTable
+    pub handled: bool
+}
+
+priv fn run_commit_with_state<S, M, P>(
+    mut entry: IslandEntry,
+    part: Part<S, M, P>,
+    state: S,
+    adopt: bool,
+) -> Vec<u8> {
+    let store = std.mem.replace(mut entry.store, Store.new())
+    let spare = entry.rec.take_spare()
+    let memos = std.mem.replace(mut entry.rec.memos, MemoStore.new())
+    let memo_ok = !adopt && entry.rec.mounted && !entry.rec.force_clear
+    let v = View.from_core<M>(ViewCore.new_render_with(move store, move spare, move memos, memo_ok))
+    let draw_fn = part.draw
+    draw_fn(state, mut v)
+    let View { core, routed: _ } = v
+    let ViewCore {
+        tree, store: next_store, memos: next_memos, memo_subs,
+        aims, sse_decls, timer_decls, shortcut_decls, wants_route, ..
+    } = core
+    entry.rec.memos = move next_memos
+    next_store.sweep()
+    let ops = std.mem.replace(mut entry.ops, OpBuf.new())
+    if adopt {
+        entry.rec.adopt_with_memos(move tree, move memo_subs, mut ops)
+    } else {
+        entry.rec.commit_with_memos(move tree, move memo_subs, mut ops)
+    }
+    if std.mem.replace(mut entry.restore_status, .None) is .Some((st, note)) {
+        ops.meta_restore(st, note)
+    }
+    let cmds = std.mem.replace(mut entry.pending_cmds, [])
+    emit_bindings(entry.rec.current, mut next_store, mut ops, true)
+    emit_effects(mut next_store, aims, sse_decls, timer_decls, shortcut_decls, wants_route, cmds, mut ops)
+    next_store.hydrated = true
+    entry.store = move next_store
+    entry.dirty = false
+    let encoded = ops.encode()
+    entry.ops = move ops
+    encoded
+}
+
+priv fn run_commit<S: Storable, M, P>(
+    mut entry: IslandEntry,
+    part: Part<S, M, P>,
+    adopt: bool,
+) -> Vec<u8> {
+    let .Some(state) = std.hot.try_box_take<S>(entry.state_box) else { return [] }
+    let out = run_commit_with_state(mut entry, part, state, adopt)
+    let _ = std.hot.try_box_put<S>(entry.state_box, move state)
+    out
+}
+
+priv fn run_event<S: Wire + Storable, M: Storable, P>(
+    mut entry: IslandEntry,
+    part: Part<S, M, P>,
+    input: [u8],
+) -> Vec<u8> {
+    let r = WireIn.new(input)
+    let kind = r.u8() ?? 0u8
+    if kind == IN_LOAD {
+        let key = r.str() ?? ""
+        let ok = (r.u8() ?? 0u8) == 1u8
+        let status = r.u16() ?? 0u16
+        let body = std.text.from_utf8_lossy(r.bytes() ?? [])
+        if entry.store.finish_load(key, ok, status, body) {
+            entry.dirty = true
+            return run_commit(mut entry, part, false)
+        }
+        return []
+    }
+    if kind == IN_REFRESH_ALL {
+        for i in 0..entry.store.loads.len() {
+            entry.store.loads[i].force_refresh = true
+            entry.store.loads[i].loading = true
+        }
+        entry.dirty = true
+        return run_commit(mut entry, part, false)
+    }
+
+    let (target, payload): (RouteTarget, Vec<u8>) = if kind == IN_DOM {
+        let _epoch = r.u32() ?? 0u32
+        let ev_code = r.u8() ?? 0u8
+        let handler_id = r.u64() ?? 0u64
+        let pl = r.bytes() ?? []
+        (.Dom { handler_id, ev_code }, pl)
+    } else if kind == IN_FETCH {
+        let key = r.str() ?? ""
+        let pl = r.bytes() ?? []
+        (.Fetch { key }, pl)
+    } else if kind == IN_SSE {
+        let key = r.str() ?? ""
+        let pl = r.bytes() ?? []
+        (.Sse { key }, pl)
+    } else if kind == IN_TIMER {
+        let key = r.str() ?? ""
+        (.Timer { key }, [])
+    } else if kind == IN_ROUTE {
+        let path = r.str() ?? "/"
+        (.Route, std.bytes.of_str(path))
+    } else if kind == IN_SHORTCUT {
+        let id = r.str() ?? ""
+        let pl = r.bytes() ?? []
+        (.Shortcut { id }, pl)
+    } else {
+        return []
+    }
+
+    let .Some(state) = std.hot.try_box_take<S>(entry.state_box) else { return [] }
+    let store = std.mem.replace(mut entry.store, Store.new())
+    let memos = std.mem.replace(mut entry.rec.memos, MemoStore.new())
+    let v = View.from_core<M>(ViewCore.new_route_with(move store, move memos, move target, move payload))
+    let draw_fn = part.draw
+    draw_fn(state, mut v)
+    let View { core, routed } = v
+    let ViewCore { store: r_store, memos: r_memos, local_dirty, .. } = core
+    entry.store = move r_store
+    entry.rec.memos = move r_memos
+
+    if routed.is_empty() && !local_dirty {
+        let _ = std.hot.try_box_put<S>(entry.state_box, move state)
+        return []
+    }
+
+    let queue = move routed
+    let on_fn = part.on
+    let all_skip = !local_dirty
+    let rounds: u32 = 0u32
+    while !queue.is_empty() && rounds < 16u32 {
+        rounds += 1u32
+        let batch = move queue
+        queue = []
+        for msg in move batch {
+            let cmds = Cmds.new<M>()
+            on_fn(mut state, move msg, mut cmds)
+            if !cmds.skip { all_skip = false }
+            for i in 0..cmds.refreshes.len() {
+                entry.store.mark_refresh(cmds.refreshes[i])
+                all_skip = false
+            }
+            for hc in move cmds.host {
+                entry.pending_cmds.push(move hc)
+            }
+            for qm in move cmds.queued {
+                queue.push(move qm)
+            }
+        }
+    }
+    if all_skip && entry.pending_cmds.is_empty() {
+        let _ = std.hot.try_box_put<S>(entry.state_box, move state)
+        return []
+    }
+    entry.dirty = true
+    let out = run_commit_with_state(mut entry, part, state, false)
+    let _ = std.hot.try_box_put<S>(entry.state_box, move state)
+    out
+}
+
+pub fn Bundle.add<S: Wire + Storable, M: Storable, P: Wire + Default + Storable>(
+    mut b: Bundle,
+    part: Part<S, M, P>,
+) {
+    if b.handled { return }
+    if part.name != b.target_name { return }
+    b.handled = true
+
+    if b.op == ABI_OPEN {
+        let r = WireIn.new(b.input)
+        let _name = r.str() ?? ""
+        let reduced = (r.u8() ?? 0u8) == 1u8
+        let prop_bytes = r.bytes() ?? []
+        let props: P = if prop_bytes.is_empty() {
+            Default.default<P>()
+        } else {
+            decode<P>(prop_bytes) ?? Default.default<P>()
+        }
+        let .Some(state) = make_initial(part, move props) else { return }
+        let store = Store.new()
+        store.reduced_motion = reduced
+        let pending: Vec<HostCmd> = []
+        if part.mount_fn is .Some(mf) {
+            let cmds = Cmds.new<M>()
+            let env = Env { motion: if reduced { .Reduced } else { .Full } }
+            mf(mut state, env, mut cmds)
+            for hc in move cmds.host { pending.push(move hc) }
+        }
+        let entry = IslandEntry {
+            id: b.arg,
+            part_name: part.name.clone(),
+            state_box: std.hot.box_new(move state),
+            store: move store,
+            rec: Reconciler.new(),
+            ops: OpBuf.new(),
+            pending_cmds: move pending,
+            dirty: true,
+            restore_status: .None,
+        }
+        b.table.islands.push(move entry)
+        b.table.last_out = [1u8]
+        return
+    }
+
+    if b.op == ABI_RESTORE {
+        let r = WireIn.new(b.input)
+        let _name = r.str() ?? ""
+        let reduced = (r.u8() ?? 0u8) == 1u8
+        let fallback_props = r.bytes() ?? []
+        let snap = r.bytes() ?? []
+        let sr = WireIn.new(snap)
+        let magic = sr.u32() ?? 0u32
+        let sver = sr.u32() ?? 0u32
+        let status: u8 = 2u8
+        let note = "fresh mount"
+        let state_opt: Option<S> = .None
+        let store = Store.new()
+        let rec = Reconciler.new()
+        rec.force_clear = true
+
+        if magic == SNAP_MAGIC && sver == SNAP_VERSION {
+            let _old_name = sr.str() ?? ""
+            let old_ver = sr.u32() ?? 0u32
+            let old_schema = sr.u64() ?? 0u64
+            let old_state_bytes = sr.bytes() ?? []
+            if old_ver == part.version && old_schema == Wire.schema<S>() {
+                let dec: Result<S, WireError> = try { decode_raw<S>(old_state_bytes)? }
+                match move dec {
+                    .Ok(st) => {
+                        state_opt = .Some(move st)
+                        status = 0u8
+                        note = "state preserved"
+                    },
+                    .Err(_) => { note = "state decode failed; reset" },
+                }
+            } else if part.migrate_fn is .Some(mig) {
+                let migrated = mig(old_ver, move old_state_bytes)
+                match move migrated {
+                    .Some(st) => {
+                        state_opt = .Some(move st)
+                        status = 1u8
+                        note = "state migrated v${old_ver} -> v${part.version}"
+                    },
+                    .None => { note = "migrate returned none; reset" },
+                }
+            } else {
+                note = "schema changed; reset"
+            }
+            let rs_res: Result<Store, WireError> = try { read_store_snap(mut sr)? }
+            match move rs_res {
+                .Ok(rs) => { store = move rs },
+                .Err(_) => (),
+            }
+            let rt_opt = read_tree_snap(mut sr)
+            match move rt_opt {
+                .Some((prev_tree, next_id)) => {
+                    rec.current = move prev_tree
+                    rec.next_dom_id = next_id
+                    rec.mounted = true
+                    rec.force_clear = false
+                },
+                .None => (),
+            }
+        }
+        store.reduced_motion = reduced
+        let state: S = match move state_opt {
+            .Some(s) => move s,
+            .None => {
+                let props: P = if fallback_props.is_empty() { Default.default<P>() } else { decode<P>(fallback_props) ?? Default.default<P>() }
+                let .Some(s) = make_initial(part, move props) else { return }
+                s
+            },
+        }
+        let entry = IslandEntry {
+            id: b.arg,
+            part_name: part.name.clone(),
+            state_box: std.hot.box_new(move state),
+            store: move store,
+            rec: move rec,
+            ops: OpBuf.new(),
+            pending_cmds: [],
+            dirty: true,
+            restore_status: .Some((status, note.clone())),
+        }
+        b.table.islands.push(move entry)
+        let out = WireOut.new()
+        out.u8(status)
+        out.str(note)
+        b.table.last_out = out.into_vec()
+        return
+    }
+
+    let .Some(idx) = find_island(b.table, b.arg) else { return }
+    if b.op == ABI_ADOPT {
+        b.table.last_out = run_commit(mut b.table.islands[idx], part, true)
+    } else if b.op == ABI_COMMIT {
+        if !b.input.is_empty() && b.input[0u64] == 1u8 {
+            b.table.islands[idx].rec.force_clear = true
+        }
+        b.table.last_out = run_commit(mut b.table.islands[idx], part, false)
+    } else if b.op == ABI_EVENT {
+        b.table.last_out = run_event(mut b.table.islands[idx], part, b.input)
+    } else if b.op == ABI_CLOSE {
+        let sbox = b.table.islands[idx].state_box
+        let _ = std.hot.try_box_drop<S>(sbox)
+        let _ = try { b.table.islands.remove(idx)? }
+        b.table.last_out = []
+    } else if b.op == ABI_SNAPSHOT {
+        let sbox = b.table.islands[idx].state_box
+        let sbytes: Vec<u8> = match std.hot.try_box_take<S>(sbox) {
+            .Some(st) => {
+                let enc = encode_raw<S>(st)
+                let _ = std.hot.try_box_put<S>(sbox, move st)
+                enc
+            },
+            .None => [],
+        }
+        let out = WireOut.with_capacity(1024u64)
+        out.u32(SNAP_MAGIC)
+        out.u32(SNAP_VERSION)
+        out.str(part.name)
+        out.u32(part.version)
+        out.u64(Wire.schema<S>())
+        out.bytes(sbytes)
+        write_store_snap(b.table.islands[idx].store, mut out)
+        write_tree_snap(b.table.islands[idx].rec.current, b.table.islands[idx].rec.next_dom_id, mut out)
+        b.table.last_out = out.into_vec()
+    }
+}
+
+pub fn copy_last_out(data: [u8], mut out: [u8]) -> u64 {
+    let n = data.len()
+    if n <= out.len() && n > 0u64 {
+        let _ = std.slice.copy_bytes(mut out[0u64..n], data)
+    }
+    n
+}

@@ -2,18 +2,17 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, GitFork, GitPullRequestDraft, Star } from "lucide-react";
-import { after } from "next/server";
-import { fetchPulse } from "./lib/pulse";
-import { loadAbout, regenerateAbout } from "./lib/about";
+import { after, connection } from "next/server";
+import { loadAbout } from "./lib/about";
+import { loadFeeds, mergeEvents, rewriteAbout } from "./lib/home";
 import { ollamaReady } from "./lib/ollama";
-import { fetchGithubActivity, type FeedItem } from "./lib/activity";
-import { fetchRepos, type RepoCard } from "./lib/repos";
-import { DROPS } from "./lib/drops";
+import type { RepoCard } from "./lib/repos";
 import { AGENT_LOG } from "./lib/agentlog";
 import { formatDate } from "./lib/dates";
 import { BIG_NUMBERS, CONTACT_LINKS, ECOSYSTEMS, NOW_ITEMS, STACK } from "./lib/profile";
 import agentOps from "../public/agent-ops.json";
-import { Intro } from "./components/site/Intro";
+import { getShowcase } from "./lib/showcase";
+import { Space } from "./components/space/Space";
 import { Nav } from "./components/site/Nav";
 import { LoopField } from "./components/site/LoopField";
 import { Ticker } from "./components/site/Ticker";
@@ -26,8 +25,6 @@ import { Presence } from "./components/site/Presence";
 import { TimeAgo } from "./components/site/TimeAgo";
 import { Journey } from "./components/site/Journey";
 import { Wrongness } from "./components/site/Wrongness";
-
-export const revalidate = 600;
 
 export const metadata: Metadata = {
   description:
@@ -78,15 +75,17 @@ function RepoTile({ repo }: { repo: RepoCard }) {
 }
 
 export default async function Home() {
-  const [pulse, github, repos] = await Promise.all([fetchPulse(), fetchGithubActivity(), fetchRepos()]);
-  const allEvents: FeedItem[] = [...github, ...DROPS].sort((a, b) => b.at.localeCompare(a.at));
+  // Rendered per visit, so nobody lands on an old release.
+  await connection();
+  const [[pulse, github, repos], showcase] = await Promise.all([loadFeeds(), getShowcase()]);
+  const allEvents = mergeEvents(github);
   const wireItems = allEvents.slice(0, 30);
   const aboutInputs = { pulse, events: allEvents, repos };
   const about = await loadAbout(aboutInputs);
   const ready = ollamaReady();
   if (about.stale && about.canRewrite) {
     // Serve what we have now; rewrite after the response and it shows on the next visit.
-    after(() => regenerateAbout(aboutInputs));
+    after(() => rewriteAbout());
   }
   const lastDeploy = AGENT_LOG[0];
   const ops = agentOps as unknown as {
@@ -103,17 +102,18 @@ export default async function Home() {
 
   return (
     <>
-      <Intro />
       <Nav />
 
       <main>
-        {/* ---------------------------------------------------------------- */}
-        {/* Hero: the ∞ drawn in real events                                  */}
-        {/* ---------------------------------------------------------------- */}
-        <section className="relative min-h-[100svh] flex flex-col justify-end overflow-hidden border-b border-line">
-          <LoopField events={wireItems} />
+        <Space data={showcase} />
 
-          <div className="relative z-10 pointer-events-none mx-auto max-w-[1400px] w-full px-5 sm:px-8 pt-28 pb-10 sm:pb-14">
+        {/* The wrongness bends everything in here and nothing above it. */}
+        <div className="wr">
+        {/* ---------------------------------------------------------------- */}
+        {/* Hello                                                            */}
+        {/* ---------------------------------------------------------------- */}
+        <section id="hello" className="scroll-mt-14 relative border-b border-line">
+          <div className="mx-auto max-w-[1400px] w-full px-5 sm:px-8 pt-20 sm:pt-28 pb-12 sm:pb-16">
             <Reveal>
               <p className="eyebrow mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-ink-dim" data-mut="hero-name">Colin Johnson</span>
@@ -134,14 +134,14 @@ export default async function Home() {
 
             <div className="grid lg:grid-cols-[minmax(0,1fr)_auto] items-end gap-8 mt-10">
               <Reveal delay={0.16}>
-                <p className="pointer-events-auto max-w-[48ch] text-ink-dim text-base sm:text-lg leading-relaxed" data-mut="heroP">
+                <p className="max-w-[48ch] text-ink-dim text-base sm:text-lg leading-relaxed" data-mut="heroP">
                   I maintain open-source tools, help run a couple of developer communities, and
                   build CRM systems by day. This site is my playground: my agents plan, write, and
                   deploy it, and a model on the page reads my live GitHub and talks back. Everything
                   here links to something real.
                 </p>
               </Reveal>
-              <Reveal delay={0.24} className="pointer-events-auto flex flex-wrap gap-3">
+              <Reveal delay={0.24} className="flex flex-wrap gap-3">
                 <a
                   href="#about"
                   className="group inline-flex items-center gap-2 h-10 px-4 rounded-md bg-ink text-ground font-medium text-sm hover:bg-ink-dim transition"
@@ -159,7 +159,7 @@ export default async function Home() {
             </div>
 
             <Reveal delay={0.3}>
-              <div className="pointer-events-auto mt-12 flex flex-wrap items-end gap-x-10 gap-y-5">
+              <div className="mt-12 flex flex-wrap items-end gap-x-10 gap-y-5">
                 {liveStats.map((s, i) => (
                   <div key={s.label}>
                     <p className="font-mono text-2xl sm:text-3xl text-ink leading-none" data-mut={`stat-${i}-value`}>{s.n}</p>
@@ -173,12 +173,19 @@ export default async function Home() {
                   <Presence className="font-mono text-[11px] text-ink-dim mt-1 inline-block" />
                 </div>
               </div>
-              <p className="font-mono text-[11px] text-ink-mute mt-8">
-                <span className="live-dot mr-2 align-middle" />
-                <span data-mut="eyebrow">each light on the loop is a real event from Colin&apos;s public GitHub feed · hover one</span>
-              </p>
             </Reveal>
           </div>
+        </section>
+
+        {/* ---------------------------------------------------------------- */}
+        {/* The ∞ drawn in real events                                       */}
+        {/* ---------------------------------------------------------------- */}
+        <section id="loop" aria-label="Recent GitHub events" className="scroll-mt-14 relative h-[70svh] min-h-[420px] flex flex-col justify-end overflow-hidden border-b border-line">
+          <LoopField events={wireItems} />
+          <p className="relative z-10 pointer-events-none mx-auto max-w-[1400px] w-full px-5 sm:px-8 pb-6 font-mono text-[11px] text-ink-mute">
+            <span className="live-dot mr-2 align-middle" />
+            <span data-mut="eyebrow">each light on the loop is a real event from Colin&apos;s public GitHub feed · hover one</span>
+          </p>
         </section>
 
         <Ticker initialItems={wireItems} />
@@ -586,6 +593,7 @@ export default async function Home() {
             </p>
           </div>
         </footer>
+        </div>
       </main>
 
       <Wrongness ready={ready} />

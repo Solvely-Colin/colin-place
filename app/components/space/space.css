@@ -1,0 +1,358 @@
+/* The opening scene. Fixed colours on purpose: the wrongness recolours the
+   rest of the site through variables and must never reach this part. */
+.space,
+.space-list {
+  --cream: #f3ebda;
+  --blush: #ffc0b4;
+  --night: #05070c;
+  position: relative;
+  z-index: 175; /* above every wrongness layer, below its closing screen */
+  background: var(--night);
+  color: var(--cream);
+  font-family: var(--font-space), var(--font-sans), sans-serif;
+  font-weight: 600;
+  letter-spacing: normal;
+  -webkit-font-smoothing: auto;
+}
+.space[data-mode="live"] {
+  height: calc(100svh + 8 * 45svh);
+}
+.space-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* One design pixel of the picture. The whole approved frame always fits;
+   the picture has room to spare around it for other window shapes. */
+.space-frame {
+  position: absolute;
+  inset: 0;
+  --w: 780;
+  --h: 1688;
+  --u: max(min(100cqw / 780, 100cqh / 1688), 100cqw / 1380, 100cqh / 1888);
+  --left: 300;
+  --cover: 1380;
+}
+.space-still img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  width: calc(var(--cover) * var(--u));
+  left: calc(50cqw - (var(--w) / 2 + var(--left)) * var(--u));
+  bottom: 0;
+}
+
+.space-names,
+.space-list ol {
+  list-style: none;
+  padding: 0;
+}
+.space-names li {
+  position: absolute;
+  left: calc(50cqw + (var(--tx) - var(--w) / 2) * var(--u));
+  top: calc(100cqh - (var(--h) - var(--ty)) * var(--u));
+  transform: translate(-50%, -50%);
+  font-size: max(13px, 28 * var(--u));
+  line-height: 1.25;
+}
+.space-names a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+/* Hangs from its last line, so it can never run off the bottom. */
+.space-names .is-hero {
+  transform: none;
+  top: auto;
+  bottom: max(8px, 32 * var(--u));
+  left: max(16px, calc(50cqw + (var(--tx) - var(--w) / 2) * var(--u)));
+}
+.space-names .is-hero a {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0;
+  white-space: normal;
+}
+.is-hero .name {
+  display: block;
+  font-size: max(22px, 54 * var(--u));
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.is-hero .tagline {
+  display: block;
+  width: max(210px, 452 * var(--u));
+  margin-top: calc(4 * var(--u));
+  font-size: max(13px, 26 * var(--u));
+  line-height: 1.35;
+}
+.is-hero .release {
+  display: block;
+  margin-top: calc(4 * var(--u));
+  font-size: max(13px, 26 * var(--u));
+  color: var(--blush);
+}
+
+.space-scene {
+  position: absolute;
+  inset: 0;
+}
+.space-scene:empty {
+  display: none;
+}
+
+/* These spots stay clear of every project and name at all nine stops, and of
+   the face. The tall picture only has a narrow strip, so the words shorten. */
+.space-controls {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  left: 4px;
+  top: calc(100cqh - (var(--h) - 710) * var(--u));
+}
+.space-controls a,
+.space-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: rgb(5 7 12 / 0.5);
+  color: var(--cream);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.space[data-motion="none"] .space-controls button,
+.space[data-motion="on"] .is-off,
+.space[data-motion="off"] .is-on {
+  display: none;
+}
+
+/* Once the live scene has drawn, it carries the picture and the names. */
+.space[data-ready] .space-still,
+.space[data-ready] .space-names {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s, visibility 0s 0.3s;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .space-frame {
+    --w: 1600;
+    --h: 1000;
+    --u: max(min(100cqw / 1600, 100cqh / 1000), 100cqw / 2400, 100cqh / 1400);
+    --left: 400;
+    --cover: 2400;
+  }
+  .space-names li {
+    left: calc(50cqw + (var(--x) - 800) * var(--u));
+    top: calc(100cqh - (1000 - var(--y)) * var(--u));
+    font-size: max(13px, 18 * var(--u));
+  }
+  .space-names .is-hero {
+    bottom: max(8px, 80 * var(--u));
+    left: max(16px, calc(50cqw + (var(--x) - 800) * var(--u)));
+  }
+  .is-hero .name {
+    font-size: max(22px, 44 * var(--u));
+  }
+  .is-hero .tagline {
+    width: max(164px, 232 * var(--u));
+    margin-top: calc(6 * var(--u));
+    font-size: max(13px, 17 * var(--u));
+  }
+  .is-hero .release {
+    margin-top: calc(5 * var(--u));
+    font-size: max(13px, 17 * var(--u));
+  }
+  .space-controls {
+    flex-direction: row;
+    left: calc(50cqw + 200 * var(--u));
+    top: auto;
+    bottom: 12px;
+    transform: translateX(-50%);
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 501px) {
+  .space-controls a,
+  .space-controls button {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+  .space-controls a {
+    gap: 0.28em;
+  }
+  .space-controls svg {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-height: 500px) {
+  .space-controls .more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Too short for the whole story: the list and the panel still tell it. */
+@container (max-height: 600px) {
+  .is-hero .tagline {
+    display: none;
+  }
+}
+/* Short windows: keep the text clear of the object above it. The scene does the same. */
+@container (max-height: 739.9px) and (max-aspect-ratio: 1/1) {
+  .space-names .is-hero {
+    left: 16px;
+  }
+  .is-hero .tagline {
+    display: none;
+  }
+}
+@container (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .space-names .is-hero {
+    left: 16px;
+  }
+}
+
+/* The same eight projects as plain text. The live scene shows this in its own
+   panel, so the list steps aside while that runs. */
+.space[data-mode="live"] + .space-list {
+  display: none;
+}
+.space-list {
+  padding: 72px 20px 88px;
+}
+.space-list > * {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.space-list h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.space-list ol {
+  margin-top: 32px;
+}
+.space-list li {
+  display: grid;
+  gap: 8px;
+  padding: 24px 0;
+  border-top: 1px solid rgb(243 235 218 / 0.18);
+  scroll-margin-top: 72px;
+}
+.space-list h3 {
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+.space-list .tagline {
+  max-width: 56ch;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.space-list .facts,
+.space-list .links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  font-size: 0.9375rem;
+  color: #c9c3b6;
+}
+.space-list .facts > *,
+.space-list .links > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.space-list .links a,
+.space-list .release {
+  text-decoration: underline;
+  text-decoration-color: rgb(243 235 218 / 0.35);
+  text-underline-offset: 4px;
+}
+.space-list .links a {
+  color: var(--cream);
+}
+.space-list .release {
+  color: var(--blush);
+}
+@media (min-width: 760px) {
+  .space-list li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 32px;
+  }
+  .space-list .facts {
+    margin-top: 6px;
+  }
+}
+@media (hover: hover) {
+  .space-names a:hover .name,
+  .space-controls a:hover,
+  .space-list a:hover {
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 4px;
+  }
+}
+.space a:focus-visible,
+.space button:focus-visible,
+.space-list a:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The site bar while it lies over the scene. */
+.site-nav[data-over-scene] {
+  z-index: 180;
+  color: #f3ebda;
+}
+.site-nav[data-over-scene] .bar {
+  background: none;
+  border-color: transparent;
+  backdrop-filter: none;
+}
+.site-nav[data-over-scene] .bar-inner {
+  max-width: none;
+  padding-inline: max(20px, calc(50vw - 756 * min(100vw / 1600, 100svh / 1000)));
+}
+.site-nav[data-over-scene] :is(a, .wordmark) {
+  color: #f3ebda;
+  font-family: var(--font-space), var(--font-sans), sans-serif;
+  font-weight: 600;
+}
+.site-nav[data-over-scene] .wordmark {
+  font-size: 18px;
+  letter-spacing: normal;
+}
+.site-nav[data-over-scene] nav {
+  margin-left: 0;
+}
+.site-nav[data-over-scene] :is(.progress, .mark, .clock) {
+  display: none;
+}
+/* The tall picture has names up here; the bar waits until it is needed. */
+@media (max-aspect-ratio: 1/1), (max-height: 500px) {
+  .site-nav[data-over-scene]:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

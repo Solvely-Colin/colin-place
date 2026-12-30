@@ -1,0 +1,119 @@
+/// Unit tests for BWC2 (`Canvas2d`), BWGL (`GpuBuf`), BWAU (`AudioBuf` + synth helpers),
+/// and the edge worker wire contract (`WorkerReq` / `WorkerAction`).
+namespace web
+
+test "BWC2, BWGL, and BWAU frame headers and clear" {
+    let c = Canvas2d.new()
+    assert c.is_empty()
+    c.size(320.0, 200.0, 2.0)
+    c.fill_rgba(232u8, 25u8, 44u8, 1.0)
+    c.fill_rect(0.0, 0.0, 100.0, 50.0)
+    let cb = c.to_vec()
+    assert cb[0] == 0x42u8 && cb[1] == 0x57u8 && cb[2] == 0x43u8 && cb[3] == 0x32u8
+    assert c.count == 3u32
+    assert cb.len() == c.encoded_len()
+    c.clear()
+    assert c.is_empty()
+
+    let g = GpuBuf.new()
+    assert g.is_empty()
+    g.resize(320.0, 200.0, 2.0)
+    g.create_frag_program(1u32, "#version 300 es\nprecision mediump float;\nout vec4 o;\nvoid main(){o=vec4(1.0);}")
+    g.use_program(1u32)
+    g.clear_color(0.0, 0.0, 0.0, 1.0)
+    g.uniform_1i("u_mode", -1i32)
+    g.draw_fullscreen()
+    let gb = g.to_vec()
+    assert gb[0] == 0x42u8 && gb[1] == 0x57u8 && gb[2] == 0x47u8 && gb[3] == 0x4cu8
+    assert g.count == 6u32
+    assert gb.len() == g.encoded_len()
+    g.clear()
+    assert g.is_empty()
+
+    let pcm = synth_click(880.0, 0.4)
+    assert pcm.len() > 400u64
+    let a = AudioBuf.new()
+    assert a.is_empty()
+    a.unlock()
+    a.load_pcm_f32(1u32, 48000u32, 1u16, pcm)
+    a.play(1u32, 10u32, 0.5, 1.0, 0.0, false, 0.0)
+    let ab = a.to_vec()
+    assert ab[0] == 0x42u8 && ab[1] == 0x57u8 && ab[2] == 0x41u8 && ab[3] == 0x55u8
+    assert a.count == 3u32
+    assert ab.len() == a.encoded_len()
+    a.clear()
+    assert a.is_empty()
+}
+
+test "synth helpers produce bounded and deterministic PCM" {
+    let click = synth_click(880.0, 2.0)
+    assert click.len() == 864u64
+    for i in 0..click.len() {
+        assert click[i] >= -1.0 && click[i] <= 1.0
+    }
+
+    let tone = synth_tone(440.0, 0.05, 0.5, 4.0)
+    assert tone.len() > 2000u64
+    for i in 0..tone.len() {
+        assert tone[i] >= -1.0 && tone[i] <= 1.0
+    }
+    assert synth_tone(440.0, 0.0, 0.5, 0.0).is_empty()
+
+    let n1 = synth_noise_burst(0.02, 0.3, 42u32)
+    let n2 = synth_noise_burst(0.02, 0.3, 42u32)
+    assert n1.len() > 500u64
+    assert n1.len() == n2.len()
+    for i in 0..n1.len() {
+        assert n1[i] == n2[i]
+        assert n1[i] >= -1.0 && n1[i] <= 1.0
+    }
+}
+
+test "WorkerReq.parse and WorkerAction.encode round-trip" {
+    let raw = "GET\nhttps://blood-lang.org/api/stars\nblood-lang.org\n/api/stars\n\nblood-lang.org\n0\nUser-Agent: test\n\nhello"
+    let req = WorkerReq.parse(raw)
+    assert req.method == "GET"
+    assert req.path == "/api/stars"
+    assert !req.any_host
+    assert (req.header("user-agent") ?? "") == "test"
+    assert req.body == "hello"
+
+    let redir = WorkerAction.redirect(301u16, "https://blood-lang.org/").encode()
+    assert redir.starts_with("REDIRECT 301 https://blood-lang.org/\n")
+    let js = WorkerAction.json(200u16, "{\"ok\":true}").encode()
+    assert js.starts_with("REPLY 200\n")
+    assert js.contains("{\"ok\":true}")
+}
+
+test "WorkerAction.ReplyBytes and Stream encoding" {
+    let png = WorkerAction.bytes(200u16, "image/png", [0u8, 255u8, 10u8, 128u8]).encode()
+    assert png == "REPLY_B64 200\nH:content-type:image/png\n\nAP8KgA=="
+
+    let sse = WorkerAction.sse(3u32, "data: hi\n\n", 250u32).encode()
+    assert sse.starts_with("STREAM 3 200 250\nH:content-type:text/event-stream\n")
+    assert sse.ends_with("\n\ndata: hi\n\n")
+}
+
+test "WorkerAction.encode keeps head and header fields on single lines" {
+    let hs: Vec<Header> = [
+        Header.new("x-ok", "1"),
+        Header.new("x-bad\nname", "2"),
+        Header.new("x:colon", "3"),
+        Header.new("x-val", "a\r\nH:x-extra:1"),
+        Header.new("", "empty"),
+    ]
+    let rep = WorkerAction.Reply { status: 200u16, headers: move hs, body: "line1\nline2" }.encode()
+    assert rep == "REPLY 200\nH:x-ok:1\n\nline1\nline2"
+
+    let redir = WorkerAction.redirect(302u16, "https://example.test/a\r\nH:x:1").encode()
+    assert redir == "REDIRECT 302 https://example.test/aH:x:1\n\n"
+
+    let f = WorkerAction.Fetch {
+        req_id: 1u32,
+        url: "https://example.test/p\nH:x:1",
+        method: "GET /x\r\n",
+        headers: [],
+        cache_ttl_s: 10u32,
+    }.encode()
+    assert f == "FETCH 1 10 GET/x https://example.test/pH:x:1\n\n"
+}

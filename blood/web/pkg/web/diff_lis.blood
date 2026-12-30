@@ -1,0 +1,65 @@
+/// `O(M log M)` longest strictly increasing subsequence (patience sorting),
+/// shared by the keyed `View` reconciler and `web.slots.SlotList`.
+namespace web
+
+/// Returns a `bool` mask of length `matched.len()` marking one longest strictly
+/// increasing subsequence among entries strictly less than `sentinel`.
+pub fn diff_compute_lis(matched: [u64], sentinel: u64) -> Vec<bool> {
+    let n = matched.len()
+    let in_lis = Vec.filled<bool>(n, false)
+    if n == 0u64 { return in_lis }
+
+    // Fast path: already strictly increasing (no moves needed).
+    let has_prev = false
+    let prev_v: u64 = 0u64
+    let ordered = true
+    for i in 0..n {
+        let m = matched[i]
+        if m >= sentinel { continue }
+        if has_prev && m <= prev_v {
+            ordered = false
+            break
+        }
+        prev_v = m
+        has_prev = true
+    }
+    if ordered {
+        for i in 0..n {
+            if matched[i] < sentinel { in_lis[i] = true }
+        }
+        return in_lis
+    }
+
+    let tails: Vec<u64> = []
+    let prev_idx = Vec.filled<u64>(n, n)
+    for i in 0..n {
+        let m = matched[i]
+        if m >= sentinel { continue }
+        let lo: u64 = 0u64
+        let hi: u64 = tails.len()
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2u64
+            if matched[tails[mid]] < m {
+                lo = mid + 1u64
+            } else {
+                hi = mid
+            }
+        }
+        if lo > 0u64 {
+            prev_idx[i] = tails[lo - 1u64]
+        }
+        if lo == tails.len() {
+            tails.push(i)
+        } else {
+            tails[lo] = i
+        }
+    }
+    if !tails.is_empty() {
+        let cur = tails[tails.len() - 1u64]
+        while cur < n {
+            in_lis[cur] = true
+            cur = prev_idx[cur]
+        }
+    }
+    in_lis
+}

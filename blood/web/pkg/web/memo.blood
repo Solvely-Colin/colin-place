@@ -1,0 +1,195 @@
+/// Opt-in `View.memo(key, rev, body)` subtree memoization for `blood-web` v4.
+/// Skips both `body` construction and DOM diffing when `(key, rev)` matches the
+/// cached live entry (`rev != 0`), and skips unrelated memo subtrees in `O(1)`
+/// during `Route` via `handler_owner`.
+namespace web
+
+pub struct MemoSub {
+    pub key: u64
+    pub rev: u64
+    pub tree: Tree
+    pub has_subs: bool
+}
+
+pub struct MemoEntry {
+    pub key: u64
+    pub rev: u64
+    pub tree: Tree
+    pub root_did: u32
+    pub has_subs: bool
+}
+
+pub struct MemoStore {
+    pub entries: Vec<Option<MemoEntry>>
+    pub free: Vec<u32>
+    pub by_key: U64Map
+    pub revs: U64Map
+    pub handler_owner: U64Map
+    pub live: u64
+}
+
+pub fn MemoStore.new() -> MemoStore {
+    MemoStore {
+        entries: [],
+        free: [],
+        by_key: U64Map.new(),
+        revs: U64Map.new(),
+        handler_owner: U64Map.new(),
+        live: 0u64,
+    }
+}
+
+pub fn MemoStore.is_empty(m: MemoStore) -> bool { m.live == 0u64 }
+
+pub fn MemoStore.clear(mut m: MemoStore) {
+    if m.live == 0u64 && m.entries.is_empty() { return }
+    m.entries.clear()
+    m.free.clear()
+    m.by_key.clear()
+    m.revs.clear()
+    m.handler_owner.clear()
+    m.live = 0u64
+}
+
+pub fn MemoStore.rev_of(m: MemoStore, key: u64) -> Option<u64> {
+    if m.live == 0u64 { return .None }
+    m.revs.lookup(key)
+}
+
+pub fn MemoStore.owner_of(m: MemoStore, handler_id: u64) -> u64 {
+    if m.live == 0u64 { return 0u64 }
+    m.handler_owner.lookup(handler_id) ?? 0u64
+}
+
+pub fn MemoStore.has_subs_for(m: MemoStore, key: u64) -> bool {
+    if m.live == 0u64 { return true }
+    let .Some(si) = m.by_key.lookup(key) else { return true }
+    match m.entries[si] {
+        .Some(e) => e.has_subs,
+        .None => true,
+    }
+}
+
+priv fn memo_unindex_handlers(mut m: MemoStore, key: u64, t: Tree) {
+    for i in 0..t.handlers.len() {
+        let hid = t.handlers[i].id
+        if (m.handler_owner.lookup(hid) ?? 0u64) == key {
+            let _ = m.handler_owner.remove(hid)
+        }
+    }
+}
+
+priv fn memo_index_handlers(mut m: MemoStore, key: u64, t: Tree) {
+    for i in 0..t.handlers.len() {
+        let _ = m.handler_owner.put(t.handlers[i].id, key)
+    }
+}
+
+pub fn MemoStore.put(mut m: MemoStore, key: u64, rev: u64, move tree: Tree, root_did: u32, has_subs: bool) {
+    if m.by_key.lookup(key) is .Some(si) {
+        if m.entries[si] is .Some(old) {
+            memo_unindex_handlers(mut m, key, old.tree)
+        }
+        memo_index_handlers(mut m, key, tree)
+        m.entries[si] = .Some(MemoEntry { key, rev, tree: move tree, root_did, has_subs })
+        let _ = m.revs.put(key, rev)
+        return
+    }
+    memo_index_handlers(mut m, key, tree)
+    let entry = MemoEntry { key, rev, tree: move tree, root_did, has_subs }
+    let si: u64 = if !m.free.is_empty() {
+        let fi = (m.free.pop() ?? 0u32).to_u64()
+        m.entries[fi] = .Some(move entry)
+        fi
+    } else {
+        let fi = m.entries.len()
+        m.entries.push(.Some(move entry))
+        fi
+    }
+    let _ = m.by_key.put(key, si)
+    let _ = m.revs.put(key, rev)
+    m.live += 1u64
+}
+
+pub fn MemoStore.remove(mut m: MemoStore, key: u64, expected_did: u32) {
+    let .Some(si) = m.by_key.lookup(key) else { return }
+    let matches = match m.entries[si] {
+        .Some(e) => expected_did == 0u32 || e.root_did == expected_did,
+        .None => false,
+    }
+    if !matches { return }
+    if std.mem.replace(mut m.entries[si], .None) is .Some(old) {
+        memo_unindex_handlers(mut m, key, old.tree)
+    }
+    let _ = m.by_key.remove(key)
+    let _ = m.revs.remove(key)
+    m.free.push(si.to_u32())
+    m.live -= 1u64
+    if m.live == 0u64 {
+        m.entries.clear()
+        m.free.clear()
+    }
+}
+
+/// Memoizes a single-root subtree under an island-unique non-zero `key` and revision `rev`.
+/// Passing `rev == 0` disables caching for this render (always rebuilds).
+/// Note: keep `v.spring`/`v.follow`/`v.local` and top-level subscriptions outside `View.memo`
+/// when they must run every render; `View.memo` is designed for pure data-driven rows/cards.
+pub fn View.memo<M>(mut v: View<M>, key: u64, rev: u64, body: (mut View<M>) -> ()) {
+    if v.core.is_ssr() {
+        let scope = Id.from_bits(wire_mix(v.core.scope_id().raw(), key))
+        v.core.scope_stack.push(ScopeFrame { id: scope, ordinal: 0u64 })
+        body(mut v)
+        v.core.pop_scope()
+        return
+    }
+    if v.core.is_route() {
+        if v.route_done() { return }
+        if v.core.target is .Dom { .. } {
+            let owner = v.core.route_memo_owner
+            if owner != 0u64 && owner != key { return }
+            if owner == 0u64 && v.core.memos.rev_of(key) is .Some(_) { return }
+        } else if !v.core.memos.has_subs_for(key) {
+            return
+        }
+        let scope = Id.from_bits(wire_mix(v.core.scope_id().raw(), key))
+        v.core.scope_stack.push(ScopeFrame { id: scope, ordinal: 0u64 })
+        body(mut v)
+        v.core.pop_scope()
+        return
+    }
+    let parent = if v.core.open_stack.is_empty() { NO_NODE } else { v.core.open_stack[v.core.open_stack.len() - 1u64] }
+    if v.core.memo_enabled && key != 0u64 && rev != 0u64 {
+        if v.core.memos.rev_of(key) is .Some(prev_rev) {
+            if prev_rev == rev {
+                v.core.tree.has_memo = true
+                let node = Node.make(.Memo, StrSpan.empty(), key, MEMO_RETAINED, 0u32)
+                let _ = v.core.tree.push_node(parent, node)
+                return
+            }
+        }
+    }
+    // Miss: render `body` into an isolated subtree `Tree` under a deterministic scope.
+    let saved_tree = std.mem.replace(mut v.core.tree, Tree.new())
+    let saved_open = std.mem.replace(mut v.core.open_stack, [])
+    let sse0 = v.core.sse_decls.len()
+    let tm0 = v.core.timer_decls.len()
+    let sc0 = v.core.shortcut_decls.len()
+    let rt0 = v.core.wants_route
+    let scope = Id.from_bits(wire_mix(v.core.scope_id().raw(), key))
+    v.core.scope_stack.push(ScopeFrame { id: scope, ordinal: 0u64 })
+    body(mut v)
+    v.core.pop_scope()
+    let has_subs = v.core.sse_decls.len() != sse0
+        || v.core.timer_decls.len() != tm0
+        || v.core.shortcut_decls.len() != sc0
+        || (v.core.wants_route && !rt0)
+    let sub_tree = std.mem.replace(mut v.core.tree, move saved_tree)
+    v.core.open_stack = move saved_open
+    if sub_tree.first_root == NO_NODE { return }
+    let sub_idx = v.core.memo_subs.len().to_u32()
+    v.core.memo_subs.push(.Some(MemoSub { key, rev, tree: move sub_tree, has_subs }))
+    v.core.tree.has_memo = true
+    let node = Node.make(.Memo, StrSpan.empty(), key, sub_idx, 0u32)
+    let _ = v.core.tree.push_node(parent, node)
+}

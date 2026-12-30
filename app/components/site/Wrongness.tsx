@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { PortraitFx, type Treatment } from "./portrait";
 
 // The site goes wrong the longer you stay, one Lovecraft story per band.
@@ -941,9 +942,11 @@ export function Wrongness({ ready }: { ready: boolean }) {
             {watcher}
           </div>
         )}
-        <img
+        <Image
           src="/clippy.png"
           alt=""
+          width={80}
+          height={80}
           className="watcher w-16 sm:w-20 h-auto select-none transition-transform duration-700"
           style={{ transform: `scaleX(${band >= 2 ? facing : 1})`, filter: band >= 3 ? undefined : "drop-shadow(0 10px 18px rgba(16,16,16,0.25))" }}
           draggable={false}

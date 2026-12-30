@@ -2,11 +2,19 @@
 
 Colin Johnson's personal site and playground. He builds in the open.
 
-The home page is a light, precise single page: off-white paper, hairlines, Instrument Sans and Fragment Mono, one cobalt accent. Its hero draws Colin's real
-public GitHub events along an infinity loop (the "Feeling Loopy" hat, in commits);
-hover a light to see the event behind it. Below that: what he is doing now, numbers
-that link to their sources, the ecosystems he works in, open PRs as they stand,
-an About that the site rewrites itself, his open PRs, a career path, and contact. And it goes wrong the longer you stay.
+The home page opens with a portrait of Colin and eight projects around it.
+Scrolling moves the projects past, one at a time, each with its newest release. A new
+release on GitHub shows up without a redeploy, and that project reacts once. The scene
+is written in Blood and compiled to WebAssembly; `blood/README.md` says what is Blood,
+what is TypeScript and how the pictures were made. Without JavaScript or WebGL, with
+reduced motion, or with Motion off, it is a still picture and a plain list.
+
+Below that it is a light, precise single page: off-white paper, hairlines, Instrument
+Sans and Fragment Mono, one cobalt accent. The greeting draws Colin's real public
+GitHub events along an infinity loop (the "Feeling Loopy" hat, in commits); hover a
+light to see the event behind it. Then: what is happening now, numbers that link to
+their sources, the ecosystems, an About that the site rewrites itself, open PRs, a
+career path, and contact. And it goes wrong the longer you stay.
 
 Every change to this site is planned, written, tested, and deployed by agent
 sessions, with Colin approving what ships. The agents append to
@@ -45,6 +53,7 @@ door and everything is restored. `?sanity=30` previews a band. "The site feels f
 - `/` — the site
 - `/apps/agent` — a public snapshot of the automation fleet
 - `/api/feed`, `/api/pulse`, `/api/repos` — live GitHub telemetry (cached 10–60 min)
+- `/api/showcase` — the eight projects with their newest releases (looked up on GitHub every half hour)
 - `/api/about` — the self-writing About
 - `/api/whisper` — a band of wrongness for a visitor
 - `/api/presence` — shared presence (needs Upstash Redis env vars)
@@ -59,9 +68,10 @@ npm install
 npm run dev
 ```
 
-`npm run build` snapshots automation status into `public/agent-ops.json` first,
-then builds. Claims that are not live signals live in `app/lib/profile.ts` so they
+`npm run build` checks the scene files against `blood/MANIFEST.sha256`, snapshots
+automation status into `public/agent-ops.json`, then builds. `npm test` runs the
+release reader's tests. Claims that are not live signals live in `app/lib/profile.ts` so they
 are one file to audit.
 
 Next.js 16 with the App Router, Tailwind v4, Framer Motion, and `next/font`
-(Instrument Sans, Fragment Mono).
+(Instrument Sans, Fragment Mono, Gabarito).

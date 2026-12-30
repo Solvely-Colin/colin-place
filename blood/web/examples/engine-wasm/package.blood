@@ -1,0 +1,12 @@
+/// Thin WASM cdylib entry for `engine`.
+Package {
+    name: "engine.wasm"
+    src: "."
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_call"] }
+    deps: [
+        Dep { name: "web" }
+        Dep { name: "engine" }
+    ]
+}

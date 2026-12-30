@@ -1,0 +1,602 @@
+/// `BWOP` v4 binary DOM-patch encoder with a single-decode UTF-8 string arena
+/// (UTF-16 code-unit offsets/lengths) and a separate trailing binary arena.
+///
+/// Frame layout (24-byte little-endian header):
+///   0..4    magic    "BWOP" (0x504f_5742 LE)
+///   4..6    version  u16 (4)
+///   6..8    flags    u16 (FLAG_UTF16_OFFSETS | FLAG_NON_ASCII | FLAG_HAS_BIN)
+///   8..12   epoch    u32
+///   12..16  count    u32 (opcode count)
+///   16..20  ops_len  u32
+///   20..24  str_len  u32
+///   24..             ops bytes (sref = v32 utf16_off, v32 utf16_len; bref = v32 bin_off, v32 bin_len)
+///   ...              UTF-8 string arena (str_len bytes)
+///   ...              trailing binary arena (remaining bytes)
+namespace web
+
+pub const BWOP_MAGIC: u32 = 0x504f_5742u32 // "BWOP" LE
+pub const BWOP_VERSION: u16 = 4u16
+pub const BWOP_HEADER_LEN: u64 = 24u64
+pub const ROOT_ID: u32 = 0u32
+
+pub const FLAG_UTF16_OFFSETS: u16 = 1u16
+pub const FLAG_NON_ASCII: u16 = 2u16
+pub const FLAG_HAS_BIN: u16 = 4u16
+
+pub const OP_CREATE_EL: u8 = 1u8
+pub const OP_CREATE_TEXT: u8 = 2u8
+pub const OP_CREATE_HTML: u8 = 3u8
+pub const OP_APPEND: u8 = 4u8
+pub const OP_INSERT_BEFORE: u8 = 5u8
+pub const OP_REMOVE: u8 = 6u8
+pub const OP_SET_TEXT: u8 = 7u8
+pub const OP_SET_ATTR: u8 = 8u8
+pub const OP_DEL_ATTR: u8 = 9u8
+pub const OP_SET_PROP_STR: u8 = 10u8
+pub const OP_SET_PROP_BOOL: u8 = 11u8
+pub const OP_SET_HANDLERS: u8 = 12u8
+pub const OP_ADOPT_EL: u8 = 13u8
+pub const OP_ADOPT_TEXT: u8 = 14u8
+pub const OP_SET_STYLE: u8 = 15u8
+pub const OP_MEASURE_AIM: u8 = 16u8
+pub const OP_NEED_FRAME: u8 = 17u8
+pub const OP_CMD_FETCH: u8 = 18u8
+pub const OP_CMD_ABORT: u8 = 19u8
+pub const OP_CMD_SSE_OPEN: u8 = 20u8
+pub const OP_CMD_SSE_CLOSE: u8 = 21u8
+pub const OP_CMD_TIMER: u8 = 22u8
+pub const OP_CMD_TIMER_CANCEL: u8 = 23u8
+pub const OP_CMD_FOCUS: u8 = 24u8
+pub const OP_CMD_NAVIGATE: u8 = 25u8
+pub const OP_CMD_ROUTE_SUB: u8 = 26u8
+pub const OP_CLEAR_ROOT: u8 = 27u8
+pub const OP_META_RESTORE: u8 = 28u8
+pub const OP_SET_COLLAPSE: u8 = 29u8
+pub const OP_NEED_COMMIT: u8 = 30u8
+pub const OP_CMD_SHORTCUTS: u8 = 31u8
+pub const OP_CLEAR_CHILDREN: u8 = 32u8
+pub const OP_DEF_TEMPLATE: u8 = 33u8
+pub const OP_CLONE_SEQ: u8 = 34u8
+pub const OP_DEF_SLOTS: u8 = 35u8
+pub const OP_SPAWN_SLOTS: u8 = 36u8
+pub const OP_BIND_EVENT: u8 = 37u8
+pub const OP_CMD_CAP: u8 = 38u8
+
+pub const CAP_CANVAS2D: u8 = 1u8
+pub const CAP_GPU: u8 = 2u8
+pub const CAP_AUDIO: u8 = 3u8
+
+pub struct OpBuf {
+    pub body: std.bytes.Bytes
+    pub strs: std.bytes.Bytes
+    pub bins: std.bytes.Bytes
+    pub utf16_len: u32
+    pub flags: u16
+    pub count: u32
+    pub epoch: u32
+}
+
+pub fn OpBuf.new() -> OpBuf {
+    OpBuf {
+        body: std.bytes.Bytes.new(),
+        strs: std.bytes.Bytes.new(),
+        bins: std.bytes.Bytes.new(),
+        utf16_len: 0u32,
+        flags: FLAG_UTF16_OFFSETS,
+        count: 0u32,
+        epoch: 1u32,
+    }
+}
+
+pub fn OpBuf.clear(mut b: OpBuf, epoch: u32) {
+    b.body.clear()
+    b.strs.clear()
+    b.bins.clear()
+    b.utf16_len = 0u32
+    b.flags = FLAG_UTF16_OFFSETS
+    b.count = 0u32
+    b.epoch = epoch
+}
+
+pub fn OpBuf.is_empty(b: OpBuf) -> bool { b.count == 0u32 }
+
+pub fn OpBuf.push_var(mut b: OpBuf, val: u32) {
+    let v = val
+    while v >= 128u32 {
+        b.body.push_byte(((v & 127u32) | 128u32).to_u8())
+        v = v >> 7u32
+    }
+    b.body.push_byte(v.to_u8())
+}
+
+pub fn OpBuf.push_str_bytes(mut b: OpBuf, xs: [u8]) {
+    let n = xs.len()
+    if n == 0u64 {
+        b.body.push_byte(0u8)
+        b.body.push_byte(0u8)
+        return
+    }
+    let u16_n: u32 = 0u32
+    let non_ascii = false
+    for i in 0..n {
+        let ch = xs[i]
+        if ch < 0x80u8 {
+            u16_n += 1u32
+        } else if (ch & 0xc0u8) != 0x80u8 {
+            non_ascii = true
+            u16_n += if ch >= 0xf0u8 { 2u32 } else { 1u32 }
+        }
+    }
+    if non_ascii { b.flags = b.flags | FLAG_NON_ASCII }
+    let off = b.utf16_len
+    b.strs.push_bytes(xs)
+    b.utf16_len = off + u16_n
+    b.push_var(off)
+    b.push_var(u16_n)
+}
+
+pub fn OpBuf.push_str(mut b: OpBuf, s: str) {
+    let n = s.len()
+    if n == 0u64 {
+        b.body.push_byte(0u8)
+        b.body.push_byte(0u8)
+        return
+    }
+    let u16_n: u32 = 0u32
+    let non_ascii = false
+    for i in 0..n {
+        let ch = s.byte(i)
+        if ch < 0x80u8 {
+            u16_n += 1u32
+        } else if (ch & 0xc0u8) != 0x80u8 {
+            non_ascii = true
+            u16_n += if ch >= 0xf0u8 { 2u32 } else { 1u32 }
+        }
+    }
+    if non_ascii { b.flags = b.flags | FLAG_NON_ASCII }
+    let off = b.utf16_len
+    b.strs.push_str(s)
+    b.utf16_len = off + u16_n
+    b.push_var(off)
+    b.push_var(u16_n)
+}
+
+pub fn OpBuf.push_bin(mut b: OpBuf, data: [u8]) {
+    let n = data.len()
+    if n == 0u64 {
+        b.body.push_byte(0u8)
+        b.body.push_byte(0u8)
+        return
+    }
+    b.flags = b.flags | FLAG_HAS_BIN
+    let off = b.bins.len().to_u32()
+    b.bins.push_bytes(data)
+    b.push_var(off)
+    b.push_var(n.to_u32())
+}
+
+pub fn OpBuf.create_el(mut b: OpBuf, h: u32, tag: str, key_id: u64) {
+    b.body.push_byte(OP_CREATE_EL)
+    b.body.push_u32_le(h)
+    b.push_str(tag)
+    b.body.push_u64_le(key_id)
+    b.count += 1u32
+}
+
+pub fn OpBuf.create_el_b(mut b: OpBuf, h: u32, tag: [u8], key_id: u64) {
+    b.body.push_byte(OP_CREATE_EL)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(tag)
+    b.body.push_u64_le(key_id)
+    b.count += 1u32
+}
+
+pub fn OpBuf.create_text(mut b: OpBuf, h: u32, text: str) {
+    b.body.push_byte(OP_CREATE_TEXT)
+    b.body.push_u32_le(h)
+    b.push_str(text)
+    b.count += 1u32
+}
+
+pub fn OpBuf.create_text_b(mut b: OpBuf, h: u32, text: [u8]) {
+    b.body.push_byte(OP_CREATE_TEXT)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(text)
+    b.count += 1u32
+}
+
+pub fn OpBuf.create_html(mut b: OpBuf, h: u32, html: str) {
+    b.body.push_byte(OP_CREATE_HTML)
+    b.body.push_u32_le(h)
+    b.push_str(html)
+    b.count += 1u32
+}
+
+pub fn OpBuf.create_html_b(mut b: OpBuf, h: u32, html: [u8]) {
+    b.body.push_byte(OP_CREATE_HTML)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(html)
+    b.count += 1u32
+}
+
+pub fn OpBuf.append(mut b: OpBuf, parent: u32, child: u32) {
+    b.body.push_byte(OP_APPEND)
+    b.body.push_u32_le(parent)
+    b.body.push_u32_le(child)
+    b.count += 1u32
+}
+
+pub fn OpBuf.insert_before(mut b: OpBuf, parent: u32, child: u32, before: u32) {
+    b.body.push_byte(OP_INSERT_BEFORE)
+    b.body.push_u32_le(parent)
+    b.body.push_u32_le(child)
+    b.body.push_u32_le(before)
+    b.count += 1u32
+}
+
+pub fn OpBuf.remove(mut b: OpBuf, h: u32) {
+    b.body.push_byte(OP_REMOVE)
+    b.body.push_u32_le(h)
+    b.count += 1u32
+}
+
+pub fn OpBuf.clear_children(mut b: OpBuf, parent: u32) {
+    b.body.push_byte(OP_CLEAR_CHILDREN)
+    b.body.push_u32_le(parent)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_text(mut b: OpBuf, h: u32, text: str) {
+    b.body.push_byte(OP_SET_TEXT)
+    b.body.push_u32_le(h)
+    b.push_str(text)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_text_b(mut b: OpBuf, h: u32, text: [u8]) {
+    b.body.push_byte(OP_SET_TEXT)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(text)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_attr(mut b: OpBuf, h: u32, name: str, val: str) {
+    b.body.push_byte(OP_SET_ATTR)
+    b.body.push_u32_le(h)
+    b.push_str(name)
+    b.push_str(val)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_attr_b(mut b: OpBuf, h: u32, name: [u8], val: [u8]) {
+    b.body.push_byte(OP_SET_ATTR)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(name)
+    b.push_str_bytes(val)
+    b.count += 1u32
+}
+
+pub fn OpBuf.del_attr(mut b: OpBuf, h: u32, name: str) {
+    b.body.push_byte(OP_DEL_ATTR)
+    b.body.push_u32_le(h)
+    b.push_str(name)
+    b.count += 1u32
+}
+
+pub fn OpBuf.del_attr_b(mut b: OpBuf, h: u32, name: [u8]) {
+    b.body.push_byte(OP_DEL_ATTR)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(name)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_prop_str(mut b: OpBuf, h: u32, name: str, val: str) {
+    b.body.push_byte(OP_SET_PROP_STR)
+    b.body.push_u32_le(h)
+    b.push_str(name)
+    b.push_str(val)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_prop_str_b(mut b: OpBuf, h: u32, name: [u8], val: [u8]) {
+    b.body.push_byte(OP_SET_PROP_STR)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(name)
+    b.push_str_bytes(val)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_prop_bool(mut b: OpBuf, h: u32, name: str, val: bool) {
+    b.body.push_byte(OP_SET_PROP_BOOL)
+    b.body.push_u32_le(h)
+    b.push_str(name)
+    b.body.push_byte(if val { 1u8 } else { 0u8 })
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_prop_bool_b(mut b: OpBuf, h: u32, name: [u8], val: bool) {
+    b.body.push_byte(OP_SET_PROP_BOOL)
+    b.body.push_u32_le(h)
+    b.push_str_bytes(name)
+    b.body.push_byte(if val { 1u8 } else { 0u8 })
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_handlers(mut b: OpBuf, h: u32, hs: [HandlerSpec]) {
+    b.body.push_byte(OP_SET_HANDLERS)
+    b.body.push_u32_le(h)
+    b.body.push_u16_le(hs.len().to_u16())
+    for i in 0..hs.len() {
+        b.body.push_byte(hs[i].ev_code)
+        b.body.push_byte(hs[i].flags)
+        b.body.push_u64_le(hs[i].id)
+    }
+    b.count += 1u32
+}
+
+pub fn OpBuf.bind_event(mut b: OpBuf, h: u32, ev_code: u8, flags: u8, slot: u32) {
+    b.body.push_byte(OP_BIND_EVENT)
+    b.body.push_u32_le(h)
+    b.body.push_byte(ev_code)
+    b.body.push_byte(flags)
+    b.body.push_u32_le(slot)
+    b.count += 1u32
+}
+
+pub fn OpBuf.adopt_el_b(mut b: OpBuf, h: u32, parent: u32, child_idx: u32, tag: [u8], key_id: u64) {
+    b.body.push_byte(OP_ADOPT_EL)
+    b.body.push_u32_le(h)
+    b.body.push_u32_le(parent)
+    b.body.push_u32_le(child_idx)
+    b.push_str_bytes(tag)
+    b.body.push_u64_le(key_id)
+    b.count += 1u32
+}
+
+pub fn OpBuf.adopt_text_b(mut b: OpBuf, h: u32, parent: u32, child_idx: u32, text: [u8]) {
+    b.body.push_byte(OP_ADOPT_TEXT)
+    b.body.push_u32_le(h)
+    b.body.push_u32_le(parent)
+    b.body.push_u32_le(child_idx)
+    b.push_str_bytes(text)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_style(mut b: OpBuf, h: u32, prop: str, val: str) {
+    b.body.push_byte(OP_SET_STYLE)
+    b.body.push_u32_le(h)
+    b.push_str(prop)
+    b.push_str(val)
+    b.count += 1u32
+}
+
+pub fn OpBuf.measure_aim(mut b: OpBuf, a: AimReq) {
+    b.body.push_byte(OP_MEASURE_AIM)
+    b.body.push_u64_le(a.spring_id)
+    b.body.push_u64_le(a.target_key)
+    b.body.push_u64_le(a.container_key)
+    b.body.push_byte(a.edge)
+    b.count += 1u32
+}
+
+pub fn OpBuf.need_frame(mut b: OpBuf, active: bool) {
+    b.body.push_byte(OP_NEED_FRAME)
+    b.body.push_byte(if active { 1u8 } else { 0u8 })
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_fetch(mut b: OpBuf, kind: u8, key: str, method: str, url: str, ct: str, body: [u8], headers: [(str, str)]) {
+    b.body.push_byte(OP_CMD_FETCH)
+    b.body.push_byte(kind)
+    b.push_str(key)
+    b.push_str(method)
+    b.push_str(url)
+    b.push_str(ct)
+    b.push_bin(body)
+    let nh = if headers.len() > 65535u64 { 65535u64 } else { headers.len() }
+    b.body.push_u16_le(nh.to_u16())
+    for i in 0..nh {
+        b.push_str(headers[i].0)
+        b.push_str(headers[i].1)
+    }
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_abort(mut b: OpBuf, key: str) {
+    b.body.push_byte(OP_CMD_ABORT)
+    b.push_str(key)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_sse_open(mut b: OpBuf, key: str, url: str, events: [str]) {
+    b.body.push_byte(OP_CMD_SSE_OPEN)
+    b.push_str(key)
+    b.push_str(url)
+    let n = if events.len() > 65535u64 { 65535u64 } else { events.len() }
+    b.body.push_u16_le(n.to_u16())
+    for i in 0..n { b.push_str(events[i]) }
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_sse_close(mut b: OpBuf, key: str) {
+    b.body.push_byte(OP_CMD_SSE_CLOSE)
+    b.push_str(key)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_timer(mut b: OpBuf, key: str, ms: u32) {
+    b.body.push_byte(OP_CMD_TIMER)
+    b.push_str(key)
+    b.body.push_u32_le(ms)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_timer_cancel(mut b: OpBuf, key: str) {
+    b.body.push_byte(OP_CMD_TIMER_CANCEL)
+    b.push_str(key)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_focus(mut b: OpBuf, key_id: u64) {
+    b.body.push_byte(OP_CMD_FOCUS)
+    b.body.push_u64_le(key_id)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_navigate(mut b: OpBuf, url: str, replace: bool) {
+    b.body.push_byte(OP_CMD_NAVIGATE)
+    b.push_str(url)
+    b.body.push_byte(if replace { 1u8 } else { 0u8 })
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_route_sub(mut b: OpBuf, active: bool) {
+    b.body.push_byte(OP_CMD_ROUTE_SUB)
+    b.body.push_byte(if active { 1u8 } else { 0u8 })
+    b.count += 1u32
+}
+
+pub fn OpBuf.clear_root(mut b: OpBuf) {
+    b.body.push_byte(OP_CLEAR_ROOT)
+    b.count += 1u32
+}
+
+pub fn OpBuf.meta_restore(mut b: OpBuf, status: u8, note: str) {
+    b.body.push_byte(OP_META_RESTORE)
+    b.body.push_byte(status)
+    b.push_str(note)
+    b.count += 1u32
+}
+
+pub fn OpBuf.set_collapse(mut b: OpBuf, h: u32, progress: f32) {
+    b.body.push_byte(OP_SET_COLLAPSE)
+    b.body.push_u32_le(h)
+    b.body.push_u32_le(std.f32.to_bits(progress))
+    b.count += 1u32
+}
+
+pub fn OpBuf.need_commit(mut b: OpBuf) {
+    b.body.push_byte(OP_NEED_COMMIT)
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_shortcuts(mut b: OpBuf, list: [ShortcutDecl]) {
+    b.body.push_byte(OP_CMD_SHORTCUTS)
+    let n = if list.len() > 65535u64 { 65535u64 } else { list.len() }
+    b.body.push_u16_le(n.to_u16())
+    for i in 0..n {
+        b.push_str(list[i].id)
+        b.push_str(list[i].key)
+        b.body.push_byte(list[i].flags)
+    }
+    b.count += 1u32
+}
+
+pub fn OpBuf.cmd_cap(mut b: OpBuf, kind: u8, selector: str, payload: [u8]) {
+    b.body.push_byte(OP_CMD_CAP)
+    b.body.push_byte(kind)
+    b.push_str(selector)
+    b.push_bin(payload)
+    b.count += 1u32
+}
+
+pub fn OpBuf.def_template(mut b: OpBuf, tpl_id: u32, html: str) {
+    b.body.push_byte(OP_DEF_TEMPLATE)
+    b.body.push_u32_le(tpl_id)
+    b.push_str(html)
+    b.count += 1u32
+}
+
+pub fn OpBuf.def_template_b(mut b: OpBuf, tpl_id: u32, html: [u8]) {
+    b.body.push_byte(OP_DEF_TEMPLATE)
+    b.body.push_u32_le(tpl_id)
+    b.push_str_bytes(html)
+    b.count += 1u32
+}
+
+pub fn OpBuf.clone_seq(mut b: OpBuf, tpl_id: u32, base_did: u32, root_key_id: u64) {
+    b.body.push_byte(OP_CLONE_SEQ)
+    b.body.push_u32_le(tpl_id)
+    b.body.push_u32_le(base_did)
+    b.body.push_u64_le(root_key_id)
+    b.count += 1u32
+}
+
+pub fn OpBuf.def_slots(mut b: OpBuf, tpl_id: u32, leaf: bool, paths: [Vec<u32>]) {
+    b.body.push_byte(OP_DEF_SLOTS)
+    b.body.push_u32_le(tpl_id)
+    b.body.push_byte(if leaf { 1u8 } else { 0u8 })
+    b.body.push_u32_le(paths.len().to_u32())
+    for i in 0..paths.len() {
+        let p = paths[i]
+        let d = if p.len() > 255u64 { 255u64 } else { p.len() }
+        b.body.push_byte(d.to_u8())
+        for j in 0..d { b.push_var(p[j]) }
+    }
+    b.count += 1u32
+}
+
+pub fn OpBuf.spawn_slots_head(mut b: OpBuf, tpl_id: u32, attach_code: u32, base_did: u32, n_texts: u8) {
+    b.body.push_byte(OP_SPAWN_SLOTS)
+    b.body.push_u32_le(tpl_id)
+    b.body.push_u32_le(attach_code)
+    b.body.push_u32_le(base_did)
+    b.body.push_byte(n_texts)
+    b.count += 1u32
+}
+
+pub fn OpBuf.spawn_slots_text(mut b: OpBuf, slot_off: u8, val: str) {
+    b.body.push_byte(slot_off)
+    b.push_str(val)
+}
+
+pub fn OpBuf.spawn_slots_binds(mut b: OpBuf, n_binds: u8) {
+    b.body.push_byte(n_binds)
+}
+
+pub fn OpBuf.spawn_slots_bind(mut b: OpBuf, slot_off: u8, ev_code: u8, handler_slot: u32) {
+    b.body.push_byte(slot_off)
+    b.body.push_byte(ev_code)
+    b.body.push_u32_le(handler_slot)
+}
+
+pub fn OpBuf.encoded_len(b: OpBuf) -> u64 {
+    BWOP_HEADER_LEN + b.body.len() + b.strs.len() + b.bins.len()
+}
+
+pub fn OpBuf.encode(b: OpBuf) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(b.encoded_len())
+    out.push_u32_le(BWOP_MAGIC)
+    out.push_u16_le(BWOP_VERSION)
+    out.push_u16_le(b.flags)
+    out.push_u32_le(b.epoch)
+    out.push_u32_le(b.count)
+    out.push_u32_le(b.body.len().to_u32())
+    out.push_u32_le(b.strs.len().to_u32())
+    out.push_bytes(b.body.view_of())
+    out.push_bytes(b.strs.view_of())
+    if !b.bins.is_empty() { out.push_bytes(b.bins.view_of()) }
+    std.bytes.Bytes.into_vec(move out)
+}
+
+pub fn OpBuf.write_into(b: OpBuf, mut out: [u8]) -> u64 {
+    let total = b.encoded_len()
+    if out.len() < total { return total }
+    let hdr = std.bytes.Bytes.with_capacity(BWOP_HEADER_LEN)
+    hdr.push_u32_le(BWOP_MAGIC)
+    hdr.push_u16_le(BWOP_VERSION)
+    hdr.push_u16_le(b.flags)
+    hdr.push_u32_le(b.epoch)
+    hdr.push_u32_le(b.count)
+    hdr.push_u32_le(b.body.len().to_u32())
+    hdr.push_u32_le(b.strs.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[0u64..BWOP_HEADER_LEN], hdr.view_of())
+    let o1 = BWOP_HEADER_LEN + b.body.len()
+    let _ = std.slice.copy_bytes(mut out[BWOP_HEADER_LEN..o1], b.body.view_of())
+    let o2 = o1 + b.strs.len()
+    let _ = std.slice.copy_bytes(mut out[o1..o2], b.strs.view_of())
+    if !b.bins.is_empty() {
+        let _ = std.slice.copy_bytes(mut out[o2..total], b.bins.view_of())
+    }
+    total
+}

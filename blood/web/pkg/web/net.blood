@@ -1,0 +1,54 @@
+/// `web.net`: declarative streaming subscriptions (SSE).
+namespace web.net
+
+pub struct StreamOptions {
+    /// Named SSE `event:` frames to subscribe to. Defaults to `["message"]` when empty.
+    pub events: Vec<str> = []
+    pub idle: std.time.Duration = std.time.seconds(0)
+    pub pause_hidden: bool = false
+    pub longest_wait: std.time.Duration = std.time.seconds(30)
+}
+
+@derive(Eq, Show)
+pub enum EventEv {
+    Open
+    Event { id: str, name: str, data: str }
+    Retrying(u32)
+    Stopped(u16)
+}
+
+/// Subscribes to a Server-Sent Events stream while `draw` mentions `key`.
+/// Pass `events: ["delta", "done"]` for custom `event:` names; defaults to `["message"]`.
+pub fn events<M>(
+    mut v: web.View<M>,
+    key: str,
+    url: str,
+    o: StreamOptions = StreamOptions {},
+    f: (move EventEv) -> M,
+) {
+    if v.core.is_route() {
+        if v.core.matches_sse(key) {
+            let r = web.WireIn.new(v.core.payload)
+            let tag = r.u8() ?? 0u8
+            let ev: EventEv = if tag == 0u8 {
+                .Open
+            } else if tag == 1u8 {
+                let id = r.str() ?? ""
+                let name = r.str() ?? "message"
+                let data = r.str() ?? ""
+                .Event { id, name, data }
+            } else if tag == 2u8 {
+                .Retrying(r.u32() ?? 1u32)
+            } else {
+                .Stopped(r.u16() ?? 0u16)
+            }
+            v.routed.push(f(move ev))
+        }
+        return
+    }
+    v.core.feat_mask = v.core.feat_mask | web.FEAT_NET
+    if !v.core.is_ssr() {
+        let names: Vec<str> = if o.events.is_empty() { ["message"] } else { o.events.clone() }
+        v.core.sse_decls.push(web.SseDecl { key: key.clone(), url: url.clone(), events: move names })
+    }
+}

@@ -1,0 +1,214 @@
+/// Single-entry WASM ABI dispatcher (`bw_call`).
+namespace web.abi
+
+/// Single entry point called by the generated `@export("bw_call")` WASM function.
+pub fn serve(
+    islands: fn(mut web.Bundle) -> (),
+    op: u32,
+    h: u64,
+    arg: u32,
+    input: [u8],
+    mut out: [u8],
+) -> u64 {
+    if op == web.ABI_INIT {
+        return std.hot.box_new(web.InstanceTable.new())
+    }
+    let .Some(table) = std.hot.try_box_take<web.InstanceTable>(h) else { return 0u64 }
+
+    if op == web.ABI_READ {
+        let n = web.copy_last_out(table.last_out, mut out)
+        if n <= out.len() { table.last_out = [] }
+        let _ = std.hot.try_box_put<web.InstanceTable>(h, move table)
+        return n
+    }
+
+
+
+    if op == web.ABI_FRAME || op == web.ABI_LAYOUT {
+        let found: Option<u64> = .None
+        for i in 0..table.islands.len() {
+            if table.islands[i].id == arg { found = .Some(i); break }
+        }
+        if found is .Some(idx) {
+            let epoch = table.islands[idx].rec.epoch
+            let st = std.mem.replace(mut table.islands[idx].store, web.Store.new())
+            let res = if op == web.ABI_LAYOUT {
+                web.apply_layout_measures(mut st, table.islands[idx].rec.current, epoch, input)
+            } else {
+                let r = web.WireIn.new(input)
+                let dt = r.f32() ?? 0.016
+                web.step_springs_frame(mut st, table.islands[idx].rec.current, epoch, dt)
+            }
+            table.islands[idx].store = move st
+            table.last_out = move res
+        } else {
+            table.last_out = []
+        }
+        let n = web.copy_last_out(table.last_out, mut out)
+        let _ = std.hot.try_box_put<web.InstanceTable>(h, move table)
+        return n
+    }
+
+    let target_name = if op == web.ABI_OPEN || op == web.ABI_RESTORE {
+        let r = web.WireIn.new(input)
+        r.str() ?? ""
+    } else {
+        let name = ""
+        for i in 0..table.islands.len() {
+            if table.islands[i].id == arg {
+                name = table.islands[i].part_name.clone()
+                break
+            }
+        }
+        name
+    }
+
+    let in_vec = Vec.with_capacity<u8>(input.len())
+    for i in 0..input.len() { in_vec.push(input[i]) }
+
+    table.last_out = []
+    let b = web.Bundle {
+        op,
+        arg,
+        target_name,
+        input: move in_vec,
+        table: move table,
+        handled: false,
+    }
+    islands(mut b)
+    let web.Bundle { table: done_table, .. } = b
+    let n = web.copy_last_out(done_table.last_out, mut out)
+    if n <= out.len() { done_table.last_out = [] }
+    let _ = std.hot.try_box_put<web.InstanceTable>(h, move done_table)
+    n
+}
+/// Minimal single-`Part` production `bw_call` dispatcher for islands that do not use
+/// HMR `SNAPSHOT`/`RESTORE`, springs/motion, or `net`/SSE/timer/route/shortcut effects.
+/// Supports `INIT`, `OPEN`, `ADOPT`, `COMMIT`, `EVENT` (`IN_DOM`), `READ`, and `CLOSE`
+/// while letting `--lto full` drop unused snapshot, motion, and effect code.
+pub struct LiteEntry<S> {
+    pub state: Option<S>
+    pub store: web.Store
+    pub rec: web.Reconciler
+    pub ops: web.OpBuf
+    pub last_out: Vec<u8>
+}
+
+priv fn lite_commit<S, M, P>(mut e: LiteEntry<S>, part: web.Part<S, M, P>, state: S, adopt: bool) {
+    let store = std.mem.replace(mut e.store, web.Store.new())
+    let spare = e.rec.take_spare()
+    let memos = std.mem.replace(mut e.rec.memos, web.MemoStore.new())
+    let memo_ok = !adopt && e.rec.mounted && !e.rec.force_clear
+    let v = web.View.from_core<M>(web.ViewCore.new_render_with(move store, move spare, move memos, memo_ok))
+    let draw_fn = part.draw
+    draw_fn(state, mut v)
+    let web.View { core, routed: _ } = v
+    let web.ViewCore { tree, store: next_store, memos: next_memos, memo_subs, .. } = core
+    e.rec.memos = move next_memos
+    let ops = std.mem.replace(mut e.ops, web.OpBuf.new())
+    if adopt {
+        e.rec.adopt_with_memos(move tree, move memo_subs, mut ops)
+    } else {
+        e.rec.commit_with_memos(move tree, move memo_subs, mut ops)
+    }
+    next_store.hydrated = true
+    e.store = move next_store
+    e.last_out = ops.encode()
+    e.ops = move ops
+}
+
+pub fn serve_lite<S: std.Storable, M: std.Storable, P: web.Wire + Default + std.Storable>(
+    part: web.Part<S, M, P>,
+    op: u32,
+    h: u64,
+    _arg: u32,
+    input: [u8],
+    mut out: [u8],
+) -> u64 {
+    if op == web.ABI_INIT {
+        return std.hot.box_new(LiteEntry<S> {
+            state: .None,
+            store: web.Store.new(),
+            rec: web.Reconciler.new(),
+            ops: web.OpBuf.new(),
+            last_out: [],
+        })
+    }
+    let .Some(e) = std.hot.try_box_take<LiteEntry<S>>(h) else { return 0u64 }
+    if op == web.ABI_READ {
+        let n = web.copy_last_out(e.last_out, mut out)
+        if n <= out.len() { e.last_out = [] }
+        let _ = std.hot.try_box_put<LiteEntry<S>>(h, move e)
+        return n
+    }
+    if op == web.ABI_CLOSE {
+        e.state = .None
+        e.last_out = []
+        let _ = std.hot.try_box_put<LiteEntry<S>>(h, move e)
+        return 0u64
+    }
+    if op == web.ABI_OPEN {
+        let r = web.WireIn.new(input)
+        let _name = r.bytes() ?? []
+        let _reduced = r.u8() ?? 0u8
+        let pb = r.bytes() ?? []
+        let props: P = if pb.is_empty() { Default.default<P>() } else { web.decode<P>(pb) ?? Default.default<P>() }
+        let st_opt: Option<S> = if part.init_fn is .Some(f) {
+            .Some(f(move props))
+        } else if part.default_fn is .Some(f) {
+            .Some(f())
+        } else {
+            .None
+        }
+        e.state = move st_opt
+        e.last_out = [1u8]
+    } else if op == web.ABI_ADOPT || op == web.ABI_COMMIT {
+        if op == web.ABI_COMMIT && !input.is_empty() && input[0u64] == 1u8 {
+            e.rec.force_clear = true
+        }
+        if std.mem.replace(mut e.state, .None) is .Some(st) {
+            lite_commit(mut e, part, st, op == web.ABI_ADOPT)
+            e.state = .Some(move st)
+        }
+    } else if op == web.ABI_EVENT {
+        let r = web.WireIn.new(input)
+        if (r.u8() ?? 0u8) == web.IN_DOM {
+            let _ep = r.u32() ?? 0u32
+            let ev_code = r.u8() ?? 0u8
+            let handler_id = r.u64() ?? 0u64
+            let pl = r.bytes() ?? []
+            if std.mem.replace(mut e.state, .None) is .Some(st) {
+                let store = std.mem.replace(mut e.store, web.Store.new())
+                let memos = std.mem.replace(mut e.rec.memos, web.MemoStore.new())
+                let v = web.View.from_core<M>(web.ViewCore.new_route_with(
+                    move store, move memos, .Dom { handler_id, ev_code }, move pl,
+                ))
+                let draw_fn = part.draw
+                draw_fn(st, mut v)
+                let web.View { core, routed } = v
+                let web.ViewCore { store: rs, memos: rm, local_dirty, .. } = core
+                e.store = move rs
+                e.rec.memos = move rm
+                if !routed.is_empty() || local_dirty {
+                    let on_fn = part.on
+                    let skip = !local_dirty
+                    for msg in move routed {
+                        let cmds = web.Cmds.new<M>()
+                        on_fn(mut st, move msg, mut cmds)
+                        if !cmds.skip { skip = false }
+                    }
+                    if !skip { lite_commit(mut e, part, st, false) } else { e.last_out = [] }
+                } else {
+                    e.last_out = []
+                }
+                e.state = .Some(move st)
+            }
+        }
+    } else {
+        e.last_out = []
+    }
+    let n = web.copy_last_out(e.last_out, mut out)
+    if n <= out.len() { e.last_out = [] }
+    let _ = std.hot.try_box_put<LiteEntry<S>>(h, move e)
+    n
+}

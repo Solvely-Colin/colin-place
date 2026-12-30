@@ -6,9 +6,11 @@
     "dev": "next dev",
     "snapshot:automations": "node scripts/export-automation-status.mjs",
     "publish:findings": "node scripts/publish-agent-findings.mjs",
-    "build": "npm run snapshot:automations && next build",
+    "check:space": "node scripts/check-space.mjs",
+    "build": "npm run check:space && npm run snapshot:automations && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/showcase/loader.mjs --test tests/showcase/*.test.ts"
   },
   "dependencies": {
     "framer-motion": "^12.42.2",

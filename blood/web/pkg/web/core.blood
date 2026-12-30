@@ -1,0 +1,395 @@
+/// Non-generic `ViewCore` builder/router backing `View<M>`. Keeps `Msg` strictly at the edge.
+namespace web
+
+pub const TREE_WIRE_VERSION: u32 = 2u32
+pub const SNAP_MAGIC: u32 = 0x4e53_5742u32 // "BWSN" LE
+pub const SNAP_VERSION: u32 = 1u32
+pub const FEAT_MOTION: u8 = 1u8
+pub const FEAT_NET: u8 = 2u8
+
+@derive(Copy, Eq, Show)
+pub enum PassMode {
+    Render
+    Ssr
+    Route
+}
+
+pub enum RouteTarget {
+    None
+    Dom { handler_id: u64, ev_code: u8 }
+    Fetch { key: str }
+    Sse { key: str }
+    Timer { key: str }
+    Shortcut { id: str }
+    Route
+}
+
+@derive(Copy)
+pub struct ScopeFrame {
+    pub id: Id
+    pub ordinal: u64
+}
+
+/// Non-generic builder/router backing `View<M>`.
+pub struct ViewCore {
+    pub mode: PassMode
+    pub tree: Tree
+    pub ssr: SsrSink
+    pub open_stack: Vec<u32>
+    pub scope_stack: Vec<ScopeFrame>
+    pub store: Store
+    pub memos: MemoStore
+    pub memo_subs: Vec<Option<MemoSub>>
+    pub memo_enabled: bool
+    pub route_memo_owner: u64
+    pub aims: Vec<AimReq>
+    pub sse_decls: Vec<SseDecl>
+    pub timer_decls: Vec<TimerDecl>
+    pub shortcut_decls: Vec<ShortcutDecl>
+    pub wants_route: bool
+    pub faults: Vec<Fault>
+    pub target: RouteTarget
+    pub payload: Vec<u8>
+    pub local_dirty: bool
+    pub pending_cmds: Vec<HostCmd>
+    pub has_island: bool
+    pub has_tap: bool
+    pub feat_mask: u8
+}
+
+pub fn ViewCore.new_render_with(move store: Store, move tree: Tree, move memos: MemoStore, memo_enabled: bool) -> ViewCore {
+    store.begin_render()
+    ViewCore {
+        mode: .Render,
+        tree: move tree,
+        ssr: SsrSink.empty(),
+        open_stack: [],
+        scope_stack: [ScopeFrame { id: Id.root(), ordinal: 0u64 }],
+        store: move store,
+        memos: move memos,
+        memo_subs: [],
+        memo_enabled,
+        route_memo_owner: 0u64,
+        aims: [],
+        sse_decls: [],
+        timer_decls: [],
+        shortcut_decls: [],
+        wants_route: false,
+        faults: [],
+        target: .None,
+        payload: [],
+        local_dirty: false,
+        pending_cmds: [],
+        has_island: false,
+        has_tap: false,
+        feat_mask: 0u8,
+    }
+}
+
+pub fn ViewCore.new_render(move store: Store, is_ssr: bool) -> ViewCore {
+    if is_ssr {
+        return ViewCore {
+            mode: .Ssr,
+            tree: Tree.new(),
+            ssr: SsrSink.with_capacity(1024u64),
+            open_stack: [],
+            scope_stack: [ScopeFrame { id: Id.root(), ordinal: 0u64 }],
+            store: move store,
+            memos: MemoStore.new(),
+            memo_subs: [],
+            memo_enabled: false,
+            route_memo_owner: 0u64,
+            aims: [],
+            sse_decls: [],
+            timer_decls: [],
+            shortcut_decls: [],
+            wants_route: false,
+            faults: [],
+            target: .None,
+            payload: [],
+            local_dirty: false,
+            pending_cmds: [],
+            has_island: false,
+            has_tap: false,
+            feat_mask: 0u8,
+        }
+    }
+    ViewCore.new_render_with(move store, Tree.new(), MemoStore.new(), false)
+}
+
+pub fn ViewCore.new_ssr(cap: u64 = 4096u64) -> ViewCore {
+    ViewCore {
+        mode: .Ssr,
+        tree: Tree.new(),
+        ssr: SsrSink.with_capacity(cap),
+        open_stack: [],
+        scope_stack: [ScopeFrame { id: Id.root(), ordinal: 0u64 }],
+        store: Store.new(),
+        memos: MemoStore.new(),
+        memo_subs: [],
+        memo_enabled: false,
+        route_memo_owner: 0u64,
+        aims: [],
+        sse_decls: [],
+        timer_decls: [],
+        shortcut_decls: [],
+        wants_route: false,
+        faults: [],
+        target: .None,
+        payload: [],
+        local_dirty: false,
+        pending_cmds: [],
+        has_island: false,
+        has_tap: false,
+        feat_mask: 0u8,
+    }
+}
+
+pub fn ViewCore.into_ssr_bytes(move c: ViewCore) -> Vec<u8> {
+    c.ssr.flush_open()
+    let ViewCore { ssr, .. } = c
+    let SsrSink { out, .. } = ssr
+    std.bytes.Bytes.into_vec(move out)
+}
+
+pub fn ViewCore.into_ssr_html(move c: ViewCore) -> str {
+    c.ssr.flush_open()
+    let ViewCore { ssr, .. } = c
+    let SsrSink { out, .. } = ssr
+    std.bytes.Bytes.into_str_lossy(move out)
+}
+
+pub fn ViewCore.new_route_with(move store: Store, move memos: MemoStore, move target: RouteTarget, move payload: Vec<u8>) -> ViewCore {
+    let owner: u64 = match target {
+        .Dom { handler_id, .. } => memos.owner_of(handler_id),
+        _ => 0u64,
+    }
+    ViewCore {
+        mode: .Route,
+        tree: Tree.new(),
+        ssr: SsrSink.empty(),
+        open_stack: [],
+        scope_stack: [ScopeFrame { id: Id.root(), ordinal: 0u64 }],
+        store: move store,
+        memos: move memos,
+        memo_subs: [],
+        memo_enabled: false,
+        route_memo_owner: owner,
+        aims: [],
+        sse_decls: [],
+        timer_decls: [],
+        shortcut_decls: [],
+        wants_route: false,
+        faults: [],
+        target: move target,
+        payload: move payload,
+        local_dirty: false,
+        pending_cmds: [],
+        has_island: false,
+        has_tap: false,
+        feat_mask: 0u8,
+    }
+}
+
+pub fn ViewCore.new_route(move store: Store, move target: RouteTarget, move payload: Vec<u8>) -> ViewCore {
+    ViewCore.new_route_with(move store, MemoStore.new(), move target, move payload)
+}
+
+pub fn ViewCore.is_route(c: ViewCore) -> bool { c.mode is .Route }
+pub fn ViewCore.is_ssr(c: ViewCore) -> bool { c.mode is .Ssr }
+
+pub fn ViewCore.scope_id(c: ViewCore) -> Id {
+    let n = c.scope_stack.len()
+    if n == 0u64 { Id.root() } else { c.scope_stack[n - 1u64].id }
+}
+
+pub fn ViewCore.push_scope(mut c: ViewCore, key: str) -> Id {
+    let id = c.scope_id().child(key)
+    c.scope_stack.push(ScopeFrame { id, ordinal: 0u64 })
+    id
+}
+
+pub fn ViewCore.pop_scope(mut c: ViewCore) {
+    if c.scope_stack.len() > 1u64 {
+        let _ = c.scope_stack.pop() ?? ScopeFrame { id: Id.root(), ordinal: 0u64 }
+    }
+}
+
+pub fn ViewCore.next_handler_id(mut c: ViewCore, ev_code: u8) -> u64 {
+    let top = c.scope_stack.len() - 1u64
+    let ord = c.scope_stack[top].ordinal
+    c.scope_stack[top].ordinal = ord + 1u64
+    let base = c.scope_stack[top].id.raw()
+    wire_mix(wire_mix(base, ord), ev_code.to_u64())
+}
+
+@inline(never)
+pub fn ViewCore.open_el(mut c: ViewCore, tag: str, a: Attrs) -> bool {
+    let has_key = !a.key.is_empty()
+    let key_id: u64 = if has_key { c.push_scope(a.key).raw() } else { 0u64 }
+    if c.is_ssr() {
+        c.ssr.open_el(tag, a)
+        return has_key
+    }
+    if c.is_route() { return has_key }
+    let parent = if c.open_stack.is_empty() { NO_NODE } else { c.open_stack[c.open_stack.len() - 1u64] }
+    let tsp = c.tree.intern(tag)
+    let ao = c.tree.attrs.len().to_u32()
+    let ho = c.tree.handlers.len().to_u32()
+    let idx = c.tree.push_node(parent, Node.make(.Elem, tsp, key_id, ao, ho))
+    c.open_stack.push(idx)
+    let iu = idx.to_u64()
+    if !a.id.is_empty() { c.tree.push_attr_unchecked(iu, "id", a.id) }
+    if !a.class.is_empty() { c.tree.push_attr_unchecked(iu, "class", a.class) }
+    if !a.role.is_empty() { c.tree.push_attr_unchecked(iu, "role", a.role) }
+    if !a.label.is_empty() { c.tree.push_attr_unchecked(iu, "aria-label", a.label) }
+    if !a.title.is_empty() { c.tree.push_attr_unchecked(iu, "title", a.title) }
+    match a.tab {
+        .Natural => (),
+        .Yes => c.tree.push_attr_unchecked(iu, "tabindex", "0"),
+        .Skip => c.tree.push_attr_unchecked(iu, "tabindex", "-1"),
+    }
+    if a.decorative { c.tree.push_attr_unchecked(iu, "aria-hidden", "true") }
+    if a.hidden { c.tree.push_attr_unchecked(iu, "hidden", "") }
+    if a.inert { c.tree.push_attr_unchecked(iu, "inert", "") }
+    if a.disabled { c.tree.push_attr_unchecked(iu, "disabled", "") }
+    if a.autofocus { c.tree.push_attr_unchecked(iu, "autofocus", "") }
+    match a.dir {
+        .Inherit => (),
+        .Auto => c.tree.push_attr_unchecked(iu, "dir", "auto"),
+        .Ltr => c.tree.push_attr_unchecked(iu, "dir", "ltr"),
+        .Rtl => c.tree.push_attr_unchecked(iu, "dir", "rtl"),
+    }
+    if !a.lang.is_empty() { c.tree.push_attr_unchecked(iu, "lang", a.lang) }
+    has_key
+}
+
+@inline(never)
+pub fn ViewCore.close_el(mut c: ViewCore, had_key: bool) {
+    if c.is_ssr() {
+        c.ssr.close_el()
+    } else if !c.is_route() && !c.open_stack.is_empty() {
+        let _ = c.open_stack.pop() ?? 0u32
+    }
+    if had_key { c.pop_scope() }
+}
+
+@inline(never)
+pub fn ViewCore.push_text(mut c: ViewCore, s: str) {
+    if c.is_ssr() { c.ssr.push_text(s); return }
+    if c.is_route() { return }
+    let parent = if c.open_stack.is_empty() { NO_NODE } else { c.open_stack[c.open_stack.len() - 1u64] }
+    let sp = c.tree.intern(s)
+    let _ = c.tree.push_node(parent, Node.make(.Text, sp, 0u64, 0u32, 0u32))
+}
+
+pub fn ViewCore.push_raw_html(mut c: ViewCore, s: str) {
+    if c.is_ssr() { c.ssr.push_raw_str(s); return }
+    if c.is_route() { return }
+    let parent = if c.open_stack.is_empty() { NO_NODE } else { c.open_stack[c.open_stack.len() - 1u64] }
+    let sp = c.tree.intern(s)
+    let _ = c.tree.push_node(parent, Node.make(.RawHtml, sp, 0u64, 0u32, 0u32))
+}
+
+pub fn ViewCore.push_raw_bytes(mut c: ViewCore, html: [u8]) {
+    if c.is_ssr() { c.ssr.push_raw_bytes(html); return }
+    if c.is_route() { return }
+    let parent = if c.open_stack.is_empty() { NO_NODE } else { c.open_stack[c.open_stack.len() - 1u64] }
+    let sp = c.tree.intern_bytes(html)
+    let _ = c.tree.push_node(parent, Node.make(.RawHtml, sp, 0u64, 0u32, 0u32))
+}
+
+/// Sets a compile-time-known safe non-URL attribute (skips name/URL validation).
+@inline(never)
+pub fn ViewCore.set_attr_known(mut c: ViewCore, name: str, val: str) {
+    if c.is_route() { return }
+    if c.is_ssr() { c.ssr.set_attr(name, val); return }
+    if c.open_stack.is_empty() { return }
+    let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+    c.tree.set_attr(idx, name, val)
+}
+
+@inline(never)
+pub fn ViewCore.set_attr(mut c: ViewCore, name: str, val: str) {
+    if c.is_route() { return }
+    if !c.is_ssr() && c.open_stack.is_empty() { return }
+    if !is_safe_attr_name(name) {
+        c.faults.push(Fault { what: "unsafe attr: ${name}", path: "", part: "" })
+        return
+    }
+    if is_url_attr(name) && !is_safe_url(val) {
+        c.faults.push(Fault { what: "unsafe url in ${name}", path: "", part: "" })
+        return
+    }
+    if c.is_ssr() { c.ssr.set_attr(name, val); return }
+    let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+    c.tree.set_attr(idx, name, val)
+}
+
+pub fn ViewCore.add_class(mut c: ViewCore, cls: str) {
+    if c.is_ssr() { c.ssr.add_class(cls); return }
+    if c.is_route() || c.open_stack.is_empty() || cls.is_empty() { return }
+    let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+    c.tree.add_class(idx, cls)
+}
+
+pub fn ViewCore.set_str_prop(mut c: ViewCore, name: str, val: str) {
+    if c.is_ssr() { c.ssr.set_str_prop(name, val); return }
+    if c.is_route() || c.open_stack.is_empty() { return }
+    let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+    c.tree.set_str_prop(idx, name, val)
+}
+
+pub fn ViewCore.set_bool_prop(mut c: ViewCore, name: str, val: bool) {
+    if c.is_ssr() { c.ssr.set_bool_prop(name, val); return }
+    if c.is_route() || c.open_stack.is_empty() { return }
+    let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+    c.tree.set_bool_prop(idx, name, val)
+}
+
+pub fn ViewCore.register_handler(mut c: ViewCore, ev_code: u8, flags: u8) -> bool {
+    if c.is_ssr() { return false }
+    let hid = c.next_handler_id(ev_code)
+    if c.is_route() {
+        match c.target {
+            .Dom { handler_id, ev_code: target_ev } => handler_id == hid && target_ev == ev_code,
+            _ => false,
+        }
+    } else {
+        if !c.open_stack.is_empty() {
+            let idx = c.open_stack[c.open_stack.len() - 1u64].to_u64()
+            c.tree.push_handler(idx, HandlerSpec { ev_code, flags, id: hid })
+        }
+        false
+    }
+}
+
+pub fn ViewCore.add_binding(mut c: ViewCore, move prop: Prop, num: Num) {
+    if c.is_route() || c.is_ssr() || c.open_stack.is_empty() { return }
+    let idx_u32 = c.open_stack[c.open_stack.len() - 1u64]
+    c.tree.add_binding(idx_u32, move prop, num)
+}
+
+pub fn ViewCore.matches_fetch(c: ViewCore, key: str) -> bool {
+    if !c.is_route() { return false }
+    match c.target { .Fetch { key: k } => k == key, _ => false }
+}
+
+pub fn ViewCore.matches_sse(c: ViewCore, key: str) -> bool {
+    if !c.is_route() { return false }
+    match c.target { .Sse { key: k } => k == key, _ => false }
+}
+
+pub fn ViewCore.matches_timer(c: ViewCore, key: str) -> bool {
+    if !c.is_route() { return false }
+    match c.target { .Timer { key: k } => k == key, _ => false }
+}
+
+pub fn ViewCore.matches_shortcut(c: ViewCore, id: str) -> bool {
+    if !c.is_route() { return false }
+    match c.target { .Shortcut { id: k } => k == id, _ => false }
+}
+
+pub fn ViewCore.matches_route(c: ViewCore) -> bool {
+    c.is_route() && (c.target is .Route)
+}
