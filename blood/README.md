@@ -1,15 +1,15 @@
 # The opening scene
 
 The home page opens with eight projects that circle a portrait of Colin as you
-scroll. This folder holds the source of that scene. The page loads the built
+swipe, drag, or use the arrow controls. This folder holds the source of that scene. The page loads the built
 files from `public/space/`.
 
 ## What is Blood and what is not
 
 | Part | Language | Where |
 | --- | --- | --- |
-| Drawing, the scroll path, depth, names, project details, the five-minute release check, the reaction to a new release | Blood 0.0.26, compiled to WebAssembly | `web/examples/engine-scene/*.blood`, built to `public/space/scene.wasm` |
-| Loading the WebAssembly, passing it scroll and size, focus, browser history | JavaScript | `web/examples/engine-scene/engine.js` |
+| Drawing, the orbit path, depth, names, project details, the five-minute release check, the reaction to a new release | Blood 0.0.26, compiled to WebAssembly | `web/examples/engine-scene/*.blood`, built to `public/space/scene.wasm` |
+| Loading the WebAssembly, gesture input, orbit timing and size, focus, browser history | JavaScript | `web/examples/engine-scene/engine.js` |
 | WebGL and DOM bridge | JavaScript from blood-web, one file patched | `web/js/`, `patch/` |
 | The page around it: still picture, project list, Skip and Motion buttons | TypeScript and React | `app/components/space/` |
 | The three-second BloodDrop clip in its details panel | Blood 0.0.23, a Bloodshot film, rendered ahead of time | `clip/blooddrop_release.blood`, encoded to `public/space/clip-blooddrop.mp4` |

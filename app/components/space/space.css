@@ -14,20 +14,17 @@
   letter-spacing: normal;
   -webkit-font-smoothing: auto;
 }
-.space[data-mode="live"] {
-  height: calc(100svh + 8 * 45svh);
-}
 .space-stage {
-  position: sticky;
+  position: relative;
   top: 0;
-  height: 100svh;
-  overflow: hidden;
-  container-type: size;
+  height: max(420px, calc(100svh - 110px));
+  touch-action: pan-y pinch-zoom;
 }
 
 /* One design pixel of the picture. The whole approved frame always fits;
    the picture has room to spare around it for other window shapes. */
 .space-frame {
+  container-type: size;
   position: absolute;
   inset: 0;
   --w: 780;
@@ -320,39 +317,69 @@
   border-radius: 4px;
 }
 
-/* The site bar while it lies over the scene. */
-.site-nav[data-over-scene] {
-  z-index: 180;
-  color: #f3ebda;
+.identity {
+  position:absolute; top:11px; left:5%; z-index:6; pointer-events:none;
+  line-height:1.12; text-shadow:0 1px 8px #05070c;
 }
-.site-nav[data-over-scene] .bar {
-  background: none;
-  border-color: transparent;
-  backdrop-filter: none;
+.identity h1 {font-size:clamp(24px,2.2vw,38px);letter-spacing:-.035em}
+.identity p {font-size:15px;color:#c1c3cd;margin-top:3px}
+#space .space-controls {left:auto; right:4%; top:-50px; bottom:auto; transform:none; flex-direction:row}
+#space .space-controls button, #space .space-controls a {background:#080b12cc;border-radius:30px;gap:6px}
+#space .space-controls button {border:1px solid #ffffff38;min-width:44px}
+#space .space-scene {z-index:3;overflow:hidden}
+#space .lbl {touch-action:pan-y;user-select:none}
+#space .orbit {
+  position:absolute;bottom:12px;left:5%;z-index:4;display:flex;gap:10px;
+  align-items:center;pointer-events:auto;
 }
-.site-nav[data-over-scene] .bar-inner {
-  max-width: none;
-  padding-inline: max(20px, calc(50vw - 756 * min(100vw / 1600, 100svh / 1000)));
+#space .orbit button {
+  width:48px;height:48px;border-radius:50%;color:#05070c;background:#f3ebda;
+  cursor:pointer;font:32px/1 sans-serif;padding-bottom:4px;
 }
-.site-nav[data-over-scene] :is(a, .wordmark) {
-  color: #f3ebda;
-  font-family: var(--font-space), var(--font-sans), sans-serif;
-  font-weight: 600;
+#space .orbit button:hover {background:#ffc0b4}
+#space .orbit output {min-width:38px;text-align:center;font-size:15px;text-shadow:0 0 5px black}
+#space:has(.pnl) .orbit,#space:has(.pnl) .space-labels {display:none}
+#space .pnl__link {color:#ffc0b4}
+#space .lbl.lbl--hero {left:5%!important;bottom:74px!important;opacity:1!important}
+#space .lbl:not(.lbl--hero) {color:#d0cdd0}
+#space .lbl--hero .lbl__name {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#f3ebda66;text-decoration-thickness:1px}
+#space .lbl--hero .lbl__rel {padding-top:3px}
+#space .orbit button:active {background:#ffc0b4}
+#space:not([data-ready]) .orbit {visibility:hidden}
+@media (max-width:355px) {
+  #space .identity h1 {font-size:21px}
+  #space .orbit {gap:3px}
+  #space .lbl.lbl--hero .lbl__rel {font-size:12px}
 }
-.site-nav[data-over-scene] .wordmark {
-  font-size: 18px;
-  letter-spacing: normal;
+@media (orientation:portrait), (max-width:760px) {
+  #space .lbl:not(.lbl--hero) {display:none}
+  #space .orbit {left:auto;right:4%;gap:6px}
+  #space .lbl.lbl--hero {bottom:12px!important;width:calc(91% - 154px);min-height:48px;justify-content:center}
+  #space .lbl.lbl--hero .lbl__name {white-space:normal; font-size:clamp(19px,5.7vw,27px)}
+  #space .lbl.lbl--hero .lbl__line {display:none}
+  #space .lbl.lbl--hero .lbl__rel {font-size:13px;white-space:normal}
+  #space .pnl {bottom:0;left:0;right:0;width:100%;padding:13px 5%;border-radius:18px 18px 0 0;max-height:43%;background:#0c1019}
+  #space .pnl__links {margin:0!important}
+  #space .pnl__clip {width:92px;margin:0}
+  #space .pnl p {margin-bottom:3px}
 }
-.site-nav[data-over-scene] nav {
-  margin-left: 0;
+/* Reserve space for the identity even at the shortest stop. */
+#space {padding-top:60px}
+#space .space-canvas {mask-image:linear-gradient(transparent,#000 4%,#000 94%,transparent)}
+#space .space-scene .space-bg {mask-image:linear-gradient(transparent 9%,#000 23%,#000 78%,transparent)}
+#space .space-still img {mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent)}
+
+#space .space-still {position:absolute;inset:0;overflow:hidden}
+#space .space-names {position:absolute;inset:0;overflow:hidden}
+#space:has(.pnl) :is(.space-canvas,.space-bg) {pointer-events:none;translate:0;transform-origin:top center;scale:.64}
+#space:has(.pnl) .pnl {max-height:46%}
+@media (min-aspect-ratio:1/1) and (min-width:761px) {
+  #space:has(.pnl) :is(.space-canvas,.space-bg) {scale:.73;translate:15% 10%}
+  #space:has(.pnl) .pnl {left:4%;width:30%;max-height:95%}
 }
-.site-nav[data-over-scene] :is(.progress, .mark, .clock) {
-  display: none;
-}
-/* The tall picture has names up here; the bar waits until it is needed. */
-@media (max-aspect-ratio: 1/1), (max-height: 500px) {
-  .site-nav[data-over-scene]:not(:focus-within) {
-    opacity: 0;
-    pointer-events: none;
-  }
+@media (orientation:portrait) {
+  #space .pnl__clip {position:absolute;right:5%;top:61px;width:64px}
+  #space .pnl[data-project="blooddrop"] .pnl__tag {padding-right:68px}
+  #space .pnl__links {gap:10px}
+  #space .pnl__row {padding-right:60px}
 }

@@ -12,23 +12,9 @@ function motionStored(): boolean {
   }
 }
 
-/**
- * Changes the section's height without moving what the visitor is looking at:
- * the text below once the picture is gone, the picture's lower edge while it is
- * leaving, otherwise the picture itself.
- */
-function setMode(section: HTMLElement, stage: HTMLElement, mode: "live" | "still") {
-  if (section.dataset.mode === mode) return;
-  const { top, bottom } = stage.getBoundingClientRect();
-  const hello = document.getElementById("hello");
-  const place = () => {
-    if (bottom <= 0 && hello) return hello.getBoundingClientRect().top;
-    return top < -1 ? section.getBoundingClientRect().bottom : stage.getBoundingClientRect().top;
-  };
-  const before = place();
+function setMode(section: HTMLElement, mode: "live" | "still") {
   section.dataset.mode = mode;
   if (mode === "still") delete section.dataset.ready;
-  window.scrollBy({ top: place() - before, behavior: "instant" });
 }
 
 /**
@@ -68,12 +54,12 @@ export function SpaceMount({ data }: { data: Showcase }) {
       stop();
       section.dataset.motion = "none";
       if (lost) skipRef.current?.focus({ preventScroll: true });
-      setMode(section, stage, "still");
+      setMode(section, "still");
     };
 
     const start = async () => {
       const mine = ++run;
-      setMode(section, stage, "live");
+      setMode(section, "live");
       try {
         const engine = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE_URL!)) as Engine;
         if (mine !== run) return;
@@ -102,7 +88,7 @@ export function SpaceMount({ data }: { data: Showcase }) {
       if (on) void start();
       else {
         stop();
-        setMode(section, stage, "still");
+        setMode(section, "still");
       }
     };
 
@@ -115,20 +101,11 @@ export function SpaceMount({ data }: { data: Showcase }) {
       apply();
     };
 
-    // Jumping to #contact should not whirl all eight projects past.
-    const html = document.documentElement;
-    const seen = new IntersectionObserver(([entry]) => {
-      html.style.scrollBehavior = entry.isIntersecting && section.dataset.mode === "live" ? "auto" : "";
-    });
-    seen.observe(section);
-
     reduced.addEventListener("change", apply);
     button.addEventListener("click", toggle);
     apply();
 
     return () => {
-      seen.disconnect();
-      html.style.scrollBehavior = "";
       reduced.removeEventListener("change", apply);
       button.removeEventListener("click", toggle);
       stop();
@@ -140,9 +117,9 @@ export function SpaceMount({ data }: { data: Showcase }) {
       <div ref={rootRef} className="space-scene" />
       <div className="space-controls">
         <a ref={skipRef} href="#hello">
-          Skip<span className="more"> projects</span>
+          Releases
         </a>
-        <button ref={buttonRef} type="button">
+        <button ref={buttonRef} aria-label="Toggle motion" type="button">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
             <path className="is-on" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" />
             <path className="is-off" d="M3.5 1.5 14 8 3.5 14.5z" />

@@ -3,41 +3,17 @@
 Colin Johnson's personal site and playground. He builds in the open.
 
 The home page opens with a portrait of Colin and eight projects around it.
-Scrolling moves the projects past, one at a time, each with its newest release. A new
+Horizontal swipes, drags and arrow controls move the projects past, one at a time, each with its newest release. A new
 release on GitHub shows up without a redeploy, and that project reacts once. The scene
 is written in Blood and compiled to WebAssembly; `blood/README.md` says what is Blood,
 what is TypeScript and how the pictures were made. Without JavaScript or WebGL, with
 reduced motion, or with Motion off, it is a still picture and a plain list.
 
-Below that it is a light, precise single page: off-white paper, hairlines, Instrument
-Sans and Fragment Mono, one cobalt accent. The greeting draws Colin's real public
-GitHub events along an infinity loop (the "Feeling Loopy" hat, in commits); hover a
-light to see the event behind it. Then: what is happening now, numbers that link to
-their sources, the ecosystems, an About that the site rewrites itself, open PRs, a
-career path, and contact. And it goes wrong the longer you stay.
-
-Every change to this site is planned, written, tested, and deployed by agent
-sessions, with Colin approving what ships. The agents append to
-`app/lib/agentlog.ts` as they go; that log is the proof.
-
-## The About that writes itself
-
-The About section is generated: a model reads Colin's live GitHub signals, writes a
-third-person narrative with links to real events, and the result is cached in Redis
-under a signature of those signals. `GET /api/about` shows the state; `POST /api/about`
-with the admin token forces a rewrite.
-
-## The wrongness
-
-The site goes wrong the longer you stay. Sanity starts at 100 and falls (faster at
-night, when you hover the loop, when you go still, on return visits). Crossing each
-band asks `POST /api/whisper` for that band's wrongness, written by the model from
-coarse visitor facts and real GitHub events: rewrites of the page copy (facts stay
-true; only the tone rots), margin notes, the tab title, the watcher's line, and a
-scene the model composes (palette, an effect mix, motion values) that the abyss
-canvas and CSS render. At zero the page speaks once; hold the button to close the
-door and everything is restored. `?sanity=30` previews a band. "The site feels fine"
-(bottom-left, once it starts) turns it off for good; reduced-motion users never see it.
+Vertical scrolling takes you to the release history and a short introduction.
+More work, open pull requests, activity, milestones and links are available
+in native disclosure panels. The page reads saved highlights without
+triggering model calls. The earlier experimental About and Whisper APIs
+remain available separately.
 
 ## Env vars
 

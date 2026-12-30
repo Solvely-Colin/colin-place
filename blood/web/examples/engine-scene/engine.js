@@ -1,12 +1,5 @@
-// colin.place scene engine (shell contract, session 7).
-// ES module: mount(root, options) -> Promise<{ destroy() }>.
-// options = { section, stage, data, onReady(), onFail(reason) }
-//   root:    an empty div the shell never touches again; the engine puts its markup in it.
-//   section: the tall section (owned by the shell), stage: its sticky stage element.
-//   data:    the /api/showcase object used for the server render (may be null: the island polls).
-// The shell owns the tall section, sticky stage, still picture, no-JS names, project list, skip
-// link and the Motion control; the engine owns the canvas, the orbit, the moving names, hero text,
-// details panel, 5-minute poll and the seen-release rule. Everything is scoped under .space-scene.
+// The shell owns the one-screen stage and still fallback. Blood owns rendering,
+// hit testing, release reactions and details. This bridge handles input and focus.
 import { loadWasmInstance, mountIsland } from "./blood-core.js";
 import "./blood-gpu.js";
 
@@ -22,6 +15,11 @@ const LOAD_TIMEOUT_MS = 15000;
 const LOST_GRACE_MS = 3000;
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+export function classify(dx, dy, maxDistance) {
+  if (Math.abs(dx) >= 36 && Math.abs(dx) > 1.35 * Math.abs(dy)) return dx < 0 ? "next" : "prev";
+  return maxDistance <= 8 ? "tap" : "cancel";
+}
 
 function readSeen() {
   try {
@@ -71,6 +69,9 @@ export async function mount(root, options) {
   }
 
   function cleanup() {
+    controller.abort();
+    controls.remove();
+    window.removeEventListener("popstate", onPop);
     if (S.raf) { window.cancelAnimationFrame(S.raf); S.raf = 0; }
     if (S.onResize) { window.removeEventListener("resize", S.onResize); S.onResize = null; }
     try { if (S.canvas) { const gl = S.canvas.getContext("webgl2"); const e = gl && gl.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); } } catch (e) {}
@@ -99,14 +100,96 @@ export async function mount(root, options) {
     root.style.setProperty("--u", String(Math.round(u * 10000) / 10000));
   }
 
-  function progress() {
-    if (!section || !stage) return 0;
-    const r = section.getBoundingClientRect();
-    const span = section.offsetHeight - stage.offsetHeight;
-    if (span <= 0) return 0;
-    return clamp(-r.top / span, 0, 1);
-  }
+  // Keep a continuous coordinate across the 7 → 0 seam. Only the Blood
+  // sampler needs a number in [0,8), so wrapping never rewinds the orbit.
+  const wrap = n => (n % 8 + 8) % 8;
+  let stop = 0, position = 0, tween, drag, lastWheel = -Infinity;
+  const controls = document.createElement("div");
+  controls.className = "orbit";
+  controls.innerHTML = '<button aria-label="Previous project">‹</button><output aria-live="polite"></output><button aria-label="Next project">›</button>';
+  root.append(controls);
+  const counter = controls.querySelector("output");
+  const controller = new AbortController();
+  const listen = (type, fn, passive = true) =>
+    stage.addEventListener(type, fn, {capture:true, passive, signal:controller.signal});
 
+  function settle(step) {
+    stop += step;
+    tween = { from:position, start:performance.now() };
+  }
+  function progress() {
+    if (tween) {
+      const t = clamp((performance.now() - tween.start) / 350, 0, 1);
+      position = tween.from + (stop - tween.from) * t * t * (3 - 2 * t);
+      if (t === 1) tween = null;
+    }
+    const index = wrap(Math.round(position)) + 1;
+    const value = index + " / 8";
+    if (counter.value !== value) counter.value = value;
+    return wrap(position) / 8;
+  }
+  controls.firstElementChild.onclick = () => settle(-1);
+  controls.lastElementChild.onclick = () => settle(1);
+  listen("keydown", e => {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest(".pnl")) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      if (!e.repeat) settle(e.key === "ArrowLeft" ? -1 : 1);
+    }
+  }, false);
+  let wheel = 0, stepped = false;
+  listen("wheel", e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)*1.35 || S.lastSel) return;
+    e.preventDefault();
+    if (e.timeStamp - lastWheel > 180) { stepped = false; wheel = 0; }
+    lastWheel = e.timeStamp;
+    wheel += e.deltaX;
+    if (!stepped && Math.abs(wheel) >= 36) { settle(Math.sign(wheel)); stepped = true; }
+  }, false);
+
+  function cancel() {
+    if (!drag) return;
+    drag = null;
+    S.canvas?.dispatchEvent(new PointerEvent("pointercancel", { bubbles:true }));
+    settle(0);
+  }
+  listen("pointerdown", e => {
+    if (!e.isPrimary || drag) { cancel(); e.stopPropagation(); return; }
+    if (e.button !== 0 || S.lastSel || !e.target.closest(".space-canvas,.lbl")) return;
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, max:0, axis:null, scroll:window.scrollY};
+    e.target.setPointerCapture(e.pointerId);
+  });
+  listen("pointermove", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.max = Math.max(drag.max, Math.hypot(dx, dy));
+    if (!drag.axis && drag.max > 8) drag.axis = Math.abs(dx) > 1.35*Math.abs(dy) ? "x" : "y";
+    if (drag.axis === "x") {
+      tween = null;
+      position = stop - Math.sign(dx) * Math.min(.96, Math.sqrt(Math.abs(dx)/220));
+    }
+    e.stopPropagation();
+  });
+  let blockClickUntil = 0;
+  listen("pointerup", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const action = drag.axis === "y" || Math.abs(window.scrollY-drag.scroll)>2
+      ? "cancel" : classify(dx, dy, Math.max(drag.max, Math.hypot(dx,dy)));
+    if (action === "tap") { drag = null; return; }
+    blockClickUntil = performance.now()+400;
+    e.stopPropagation();
+    cancel();
+    if (action !== "cancel") settle(action === "next" ? 1 : -1);
+  });
+  listen("pointercancel", cancel);
+  listen("lostpointercapture", cancel);
+  listen("click", e => {
+    if (e.detail && performance.now()<blockClickUntil && e.target.closest(".lbl")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, false);
   function inView() {
     if (!section) return true;
     const r = section.getBoundingClientRect();
@@ -179,7 +262,7 @@ export async function mount(root, options) {
         else window.history.pushState(st, "");
       } catch (e) {}
     } else if (prev) {
-      const b = host.querySelector('[data-bw-label="' + S.lastFocusId + '"]');
+      const b = host.querySelector(".lbl--hero");
       if (b) { try { b.focus({ preventScroll: true }); } catch (e) {} }
       // Escape / Close leave no extra entry: step back out of ours, so the next Back leaves the page
       try { if (window.history.state && window.history.state.spacePanel) window.history.back(); } catch (e) {}

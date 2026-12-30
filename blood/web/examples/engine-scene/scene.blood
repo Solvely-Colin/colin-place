@@ -1075,8 +1075,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
                 s.retry = s.retry.wrapping_add(1u32)
                 if s.retry % 80u32 == 0u32 { cmds.fetch("pjson", "${portrait_json_url(s)}?r=${s.retry}") }
             }
-            // scroll ease, parallax springs, pulses
-            s.p += (s.p_t - s.p) * 0.16f32
+            // Orbit timing belongs to the input controller. Update parallax springs, pulses
+            s.p = s.p_t
             s.par_x += (s.par_tx - s.par_x) * 0.16f32
             s.par_y += (s.par_ty - s.par_y) * 0.16f32
             for i in 0..engine.data.STEPS {
@@ -1359,7 +1359,7 @@ priv fn pointer_events(mut v: web.View<Msg>) {
     v.on(web.POINTER_DOWN) { ev => .Some(.ParDown(ev.x, ev.y)) }
     v.on(web.POINTER_MOVE) { ev => .Some(.ParMove(ev.x, ev.y)) }
     v.on(web.POINTER_UP) { ev => .Some(.ParUp) }
-    v.on(web.POINTER_CANCEL) { ev => .Some(.ParUp) }
+    v.on(web.POINTER_CANCEL) { ev => .Some(.ParCancel) }
 }
 
 pub fn draw(s: State, mut v: web.View<Msg>) {
@@ -1490,7 +1490,7 @@ pub fn draw(s: State, mut v: web.View<Msg>) {
             v.attr("alt", "")
             v.attr("draggable", "false")
         }
-        v.el("canvas", class: canvas_cls, label: "Live scene: eight project objects orbiting a fixed portrait. Scroll to move through the projects; choose a name for details.") { v =>
+        v.el("canvas", class: canvas_cls, label: "Live scene: eight project objects orbiting a fixed portrait. Swipe or use the arrow buttons to explore. Select an object for details.") { v =>
             v.attr("data-bw-gpu-ready", if s.stage == 3u8 && s.port_mask == 3u32 { "1" } else { "0" })
             pointer_events(mut v)
         }

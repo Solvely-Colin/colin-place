@@ -7,15 +7,8 @@ import type { Showcase, Project } from "../../lib/showcase";
 import { SpaceMount } from "./SpaceMount";
 import { hostOf, releaseText, statusText } from "./text";
 
-// Runs while the page is still being parsed, so the section has its final
-// height before first paint. Without JavaScript, WebGL or motion it never
-// becomes tall. SpaceMount makes the same decision after hydration. Opening the
-// page at #contact jumps there at once instead of flying through the scene.
-const DECIDE = `(function(s){try{document.documentElement.style.scrollBehavior="auto";if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var off=false;try{off=localStorage.getItem("${MOTION_KEY}")==="off"}catch(e){}if(!off&&window.WebGLRenderingContext)s.dataset.mode="live";s.dataset.motion=off?"off":"on"}catch(e){}})(document.currentScript.parentElement)`;
-
-// Reveal animations start hidden, the bar follows the scroll and the loop is
-// drawn by script. Without JavaScript they would hide text or leave a blank box.
-const NO_SCRIPT = `[style*="opacity:0"]{opacity:1!important;transform:none!important;filter:none!important}.site-nav{position:absolute!important}#loop{display:none!important}`;
+// Match the fallback visibility before hydration and respect saved motion preferences.
+const DECIDE = `(function(s){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var off=false;try{off=localStorage.getItem("${MOTION_KEY}")==="off"}catch(e){}if(!off&&window.WebGLRenderingContext)s.dataset.mode="live";s.dataset.motion=off?"off":"on"}catch(e){}})(document.currentScript.parentElement)`;
 
 function StillName({ project }: { project: Project }) {
   const at = NAME_AT[project.id];
@@ -78,9 +71,6 @@ export function Space({ data }: { data: Showcase }) {
   return (
     <>
       {ENGINE_URL && <link rel="stylesheet" href="/space/space.css" precedence="default" />}
-      <noscript>
-        <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT }} />
-      </noscript>
       <section
         id="space"
         className={`space ${spaceFont.variable}`}
@@ -90,6 +80,7 @@ export function Space({ data }: { data: Showcase }) {
         suppressHydrationWarning
       >
         {ENGINE_URL && <script dangerouslySetInnerHTML={{ __html: DECIDE }} />}
+        <header className="identity"><h1>Colin Johnson</h1><p>I build in the open.</p></header>
         <div className="space-stage">
           <div className="space-frame">
             <picture className="space-still">
